@@ -48,9 +48,10 @@ export class TrackWidgetBase implements BaseWidget {
 
     const separator = parts[0].includes("|") ? "|" : ",";
     const params = parts[0].split(separator);
-    const shape = params.shift();
+    const shape = params.shift() || "";
+    const shapeWithoutSizePrefix = shape.replace(/^(sm|lg|s|l)/, "");
 
-    if ((shape || "").startsWith("c")) {
+    if (shapeWithoutSizePrefix.startsWith("c")) {
       this.shape = "circles";
     } else {
       this.shape = "boxes";
