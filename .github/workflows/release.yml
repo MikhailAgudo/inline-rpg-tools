@@ -23,7 +23,7 @@ jobs:
           npm run build
           npm run deploy
           cd dist
-          zip solo-rpg-toolkit.zip solo-rpg-toolkit/*
+          zip inline-rpg-tools.zip inline-rpg-tools/*
 
       - name: Create release
         env:
@@ -34,7 +34,7 @@ jobs:
           gh release create "$tag" \
             --title="$tag" \
             --draft \
-            dist/solo-rpg-toolkit.zip \
-            dist/solo-rpg-toolkit/main.js \
-            dist/solo-rpg-toolkit/manifest.json \
-            dist/solo-rpg-toolkit/styles.css
+            dist/inline-rpg-tools.zip \
+            dist/inline-rpg-tools/main.js \
+            dist/inline-rpg-tools/manifest.json \
+            dist/inline-rpg-tools/styles.css
