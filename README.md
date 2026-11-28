@@ -8,14 +8,6 @@ Inline RPG Tools is a fork of this wonderful plugin (https://github.com/alexkuro
 
 ---
 
-## Tests
-
-Run the unit suite with `npm test` or `sh test.sh`. Tests use Vitest and a
-lightweight DOM with a mocked Obsidian API, so they do not require Obsidian to
-be open.
-
----
-
 ## Features
 
 ### 🎲 Dice (Clickable Rolls)
