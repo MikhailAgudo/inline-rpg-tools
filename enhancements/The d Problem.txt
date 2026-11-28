@@ -1,0 +1,20 @@
+Whenever the dice are clicked and the plugin modifies the note to display the dice content (whether it's shuffling during rolls, or displaying the final result), the plugin ends up modifying something else that has a letter "d". For example:
+
+```
+> **Persuading a Crowd**:
+> `1d100` 6 vs. 7 = White
+```
+
+becomes:
+
+```
+> **Persuad100: 89a Crowd**:
+> `1d100: 89` 6 vs. 7 = White
+```
+
+instead of:
+
+```
+> **Persuading a Crowd**:
+> `1d100: 89` 6 vs. 7 = White
+```
