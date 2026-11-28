@@ -1,0 +1,17 @@
+services:
+  # Build plugin once to your host ./dist folder
+  # Usage: docker compose run --rm build
+  build:
+    build: .
+    volumes:
+      - ./dist:/app/dist
+    command: npm run build
+
+  # Watch mode: auto-rebuilds when you edit files in src/
+  # Usage: docker compose up dev
+  dev:
+    build: .
+    volumes:
+      - .:/app
+      - /app/node_modules
+    command: npm run dev
