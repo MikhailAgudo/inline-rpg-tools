@@ -7,7 +7,8 @@
     "dev": "node esbuild.config.mjs watch",
     "build": "tsc --noEmit -skipLibCheck && node esbuild.config.mjs",
     "deploy": "rm -rf ./dist/inline-rpg-tools && mkdir -p dist/inline-rpg-tools && cp dist/main.js dist/inline-rpg-tools && cp dist/styles.css dist/inline-rpg-tools && cp manifest.json dist/inline-rpg-tools",
-    "lint": "tsc --noEmit && eslint ./src"
+    "lint": "tsc --noEmit && eslint ./src",
+    "test": "vitest run"
   },
   "keywords": [
     "obsidian",
@@ -31,10 +32,12 @@
     "esbuild-sass-plugin": "^2.2.6",
     "eslint": "^8.57.0",
     "globals": "^15.1.0",
+    "happy-dom": "^12.10.3",
     "obsidian": "latest",
     "sass": "^1.76.0",
     "tslib": "2.4.0",
     "typescript": "4.7.4",
-    "typescript-eslint": "^7.8.0"
+    "typescript-eslint": "^7.8.0",
+    "vitest": "^0.34.6"
   }
 }

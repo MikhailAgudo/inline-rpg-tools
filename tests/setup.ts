@@ -1,0 +1,71 @@
+import { afterEach } from "vitest";
+
+Object.defineProperties(HTMLElement.prototype, {
+  createEl: {
+    configurable: true,
+    value(this: HTMLElement, tagName: string, options?: any) {
+      const el = document.createElement(tagName);
+      if (options?.cls) el.className = options.cls;
+      if (options?.attr) {
+        for (const [name, value] of Object.entries(options.attr)) {
+          el.setAttribute(name, String(value));
+        }
+      }
+      this.appendChild(el);
+      return el;
+    },
+  },
+  createSvg: {
+    configurable: true,
+    value(this: HTMLElement, tagName: string, options?: any) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tagName);
+      if (options?.cls) el.setAttribute("class", options.cls);
+      if (options?.attr) {
+        for (const [name, value] of Object.entries(options.attr)) {
+          el.setAttribute(name, String(value));
+        }
+      }
+      this.appendChild(el);
+      return el;
+    },
+  },
+  empty: {
+    configurable: true,
+    value(this: HTMLElement) {
+      this.replaceChildren();
+    },
+  },
+  findAll: {
+    configurable: true,
+    value(this: HTMLElement, selector: string) {
+      return Array.from(this.querySelectorAll(selector));
+    },
+  },
+});
+
+Object.defineProperties(Element.prototype, {
+  createSvg: {
+    configurable: true,
+    value(this: Element, tagName: string, options?: any) {
+      const el = document.createElementNS("http://www.w3.org/2000/svg", tagName);
+      if (options?.cls) el.setAttribute("class", options.cls);
+      if (options?.attr) {
+        for (const [name, value] of Object.entries(options.attr)) {
+          el.setAttribute(name, String(value));
+        }
+      }
+      this.appendChild(el);
+      return el;
+    },
+  },
+  empty: {
+    configurable: true,
+    value(this: Element) {
+      this.replaceChildren();
+    },
+  },
+});
+
+afterEach(() => {
+  delete (globalThis as any).__lastObsidianMenu;
+});
