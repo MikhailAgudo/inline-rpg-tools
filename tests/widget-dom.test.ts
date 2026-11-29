@@ -4,6 +4,7 @@ import {
   CountLimitWidgetBase,
   CountWidgetBase,
   DiceWidgetBase,
+  SpaceWidgetBase,
   TrackWidgetBase,
 } from "../src/inline/base";
 
@@ -34,8 +35,10 @@ const menuItem = (title: string, menu?: MockMenu): MockMenuItem => {
 };
 
 afterEach(() => {
+  vi.clearAllTimers();
   vi.useRealTimers();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("counter DOM interactions", () => {
@@ -115,6 +118,91 @@ describe("progress widget DOM interactions", () => {
     expect(clock.value).toBe(1);
     expect(onChange).toHaveBeenCalledTimes(2);
   });
+
+  it("applies clock context-menu actions for values, color, size, and edit", () => {
+    const clock = new ClockWidgetBase({ originalText: "`clock,red,40: 2/6`" });
+    const onChange = vi.fn();
+    const onFocus = vi.fn();
+    clock.generateDOM({ onChange, onFocus });
+
+    clock.btnEl.oncontextmenu?.(new MouseEvent("contextmenu"));
+    menuItem("Advance").click?.(new MouseEvent("click"));
+    expect(clock.value).toBe(3);
+    menuItem("Subtract").click?.(new MouseEvent("click"));
+    expect(clock.value).toBe(2);
+    menuItem("Fill").click?.(new MouseEvent("click"));
+    expect(clock.value).toBe(6);
+    menuItem("Reset").click?.(new MouseEvent("click"));
+    expect(clock.value).toBe(0);
+
+    const colorMenu = menuItem("Color").submenu as MockMenu;
+    menuItem("Blue", colorMenu).click?.(new MouseEvent("click"));
+    expect(clock.color).toBe("blue");
+
+    const sizeMenu = menuItem("Size").submenu as MockMenu;
+    menuItem("Large", sizeMenu).click?.(new MouseEvent("click"));
+    expect(clock.size).toBe(80);
+    menuItem("Increase", sizeMenu).click?.(new MouseEvent("click"));
+    expect(clock.size).toBe(88);
+    menuItem("Decrease", sizeMenu).click?.(new MouseEvent("click"));
+    expect(clock.size).toBe(80);
+    menuItem("Default", sizeMenu).click?.(new MouseEvent("click"));
+    expect(clock.size).toBe(50);
+    menuItem("Small", sizeMenu).click?.(new MouseEvent("click"));
+    expect(clock.size).toBe(40);
+
+    menuItem("Edit").click?.(new MouseEvent("click"));
+
+    expect(onChange).toHaveBeenCalledTimes(10);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+
+  it("applies track context-menu actions for values, color, size, shape, and edit", () => {
+    const track = new TrackWidgetBase({
+      originalText: "`circles: 1/4`",
+      highlight: true,
+    });
+    const onChange = vi.fn();
+    const onFocus = vi.fn();
+    track.generateDOM({ onChange, onFocus });
+
+    track.el.oncontextmenu?.(new MouseEvent("contextmenu"));
+    menuItem("Advance").click?.(new MouseEvent("click"));
+    expect(track.value).toBe(2);
+    menuItem("Subtract").click?.(new MouseEvent("click"));
+    expect(track.value).toBe(1);
+    menuItem("Fill").click?.(new MouseEvent("click"));
+    expect(track.value).toBe(4);
+    menuItem("Reset").click?.(new MouseEvent("click"));
+    expect(track.value).toBe(0);
+
+    const colorMenu = menuItem("Color").submenu as MockMenu;
+    menuItem("Red", colorMenu).click?.(new MouseEvent("click"));
+    expect(track.color).toBe("red");
+
+    const sizeMenu = menuItem("Size").submenu as MockMenu;
+    menuItem("Large", sizeMenu).click?.(new MouseEvent("click"));
+    expect(track.size).toBe(38);
+    menuItem("Increase", sizeMenu).click?.(new MouseEvent("click"));
+    expect(track.size).toBe(46);
+    menuItem("Decrease", sizeMenu).click?.(new MouseEvent("click"));
+    expect(track.size).toBe(38);
+    menuItem("Default", sizeMenu).click?.(new MouseEvent("click"));
+    expect(track.size).toBe(22);
+    menuItem("Small", sizeMenu).click?.(new MouseEvent("click"));
+    expect(track.size).toBe(16);
+
+    const shapeMenu = menuItem("Shape").submenu as MockMenu;
+    menuItem("Box", shapeMenu).click?.(new MouseEvent("click"));
+    expect(track.shape).toBe("boxes");
+    menuItem("Circle", shapeMenu).click?.(new MouseEvent("click"));
+    expect(track.shape).toBe("circles");
+
+    menuItem("Edit").click?.(new MouseEvent("click"));
+
+    expect(onChange).toHaveBeenCalledTimes(12);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("dice DOM interactions", () => {
@@ -153,5 +241,188 @@ describe("dice DOM interactions", () => {
     expect(dice.disabled).toBe(true);
     expect(dice.el.classList.contains("srt-dice-disabled")).toBe(true);
     expect(onChange).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    [2, 16],
+    [3, 3],
+    [4, 3],
+    [5, 6],
+    [6, 4],
+    [7, 5],
+    [8, 4],
+    [9, 9],
+    [10, 4],
+    [12, 5],
+    [14, 8],
+    [16, 8],
+    [20, 6],
+    [24, 8],
+    [30, 10],
+    [100, 4],
+  ])("generates a %i-sided die outline with %i vertices", (sides, vertices) => {
+    const dice = new DiceWidgetBase({ originalText: `\`d${sides}: 1\`` });
+    dice.generateDOM({});
+
+    const path = dice.svgEl.querySelector("path");
+    const pathData = path?.getAttribute("d") ?? "";
+    const vertexCount = (pathData.match(/L/g) ?? []).length + 1;
+
+    expect(pathData.startsWith("M")).toBe(true);
+    expect(pathData.endsWith("Z")).toBe(true);
+    expect(vertexCount).toBe(vertices);
+  });
+
+  it("uses distinct inset geometry for d10 and d100 outlines", () => {
+    const d10 = new DiceWidgetBase({ originalText: "`d10: 1`" });
+    const d100 = new DiceWidgetBase({ originalText: "`d100: 1`" });
+    d10.generateDOM({});
+    d100.generateDOM({});
+
+    expect(d10.svgEl.querySelector("path")?.getAttribute("d")).not.toBe(
+      d100.svgEl.querySelector("path")?.getAttribute("d"),
+    );
+  });
+
+  it("generates a four-vertex outline for Fudge dice", () => {
+    const dice = new DiceWidgetBase({ originalText: "`dF: -1`" });
+    dice.generateDOM({});
+
+    const pathData = dice.svgEl.querySelector("path")?.getAttribute("d") ?? "";
+    expect((pathData.match(/L/g) ?? []).length + 1).toBe(4);
+  });
+
+  it.each([
+    [-1, "-"],
+    [0, " "],
+    [1, "+"],
+    [-2, "-2"],
+    [2, "+2"],
+  ])("formats a Fudge die value of %i as %j", (value, label) => {
+    const dice = new DiceWidgetBase({ originalText: `\`dF: ${value}\`` });
+    dice.generateDOM({});
+
+    expect(dice.valueEl.innerText).toBe(label);
+  });
+
+  it.each([
+    ["a", 5],
+    ["d", 1],
+  ])("uses %s advantage to select a roll and then adds its modifier", async (mode, expected) => {
+    vi.useFakeTimers();
+    const outcomes = [0, 0.8];
+    let index = 0;
+    vi.spyOn(Math, "random").mockImplementation(
+      () => outcomes[index++ % outcomes.length],
+    );
+
+    const dice = new DiceWidgetBase({
+      originalText: `\`2d6/${mode}+2: 1\``,
+    });
+    const onChange = vi.fn();
+    dice.generateDOM({ onChange });
+    fire(dice.valueEl.onclick);
+    await vi.runAllTimersAsync();
+
+    expect(dice.rolls).toEqual([1, 5]);
+    expect(dice.value).toBe(expected + 2);
+    expect(onChange).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders and focuses the explicit dice label", () => {
+    const dice = new DiceWidgetBase({ originalText: "`2d6+3,show: 7`" });
+    const onFocus = vi.fn();
+    dice.generateDOM({ onFocus });
+
+    const label = dice.el.querySelector(".srt-dice-size") as HTMLElement;
+    expect(label).not.toBeNull();
+    expect(label.textContent).toBe("2d6+3 = ");
+
+    fire(label.onclick);
+    expect(onFocus).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("spacer DOM behavior", () => {
+  it("retries until the spacer has a layout position, then saves its width", async () => {
+    vi.useFakeTimers();
+    const saved: number[] = [];
+    const space = new SpaceWidgetBase({
+      originalText: "`   `",
+      initialWidth: 0,
+      updateInitialWidth: (width) => saved.push(width),
+    });
+    space.generateDOM({});
+    Object.defineProperty(space.el, "offsetLeft", {
+      configurable: true,
+      get: () => 7,
+    });
+
+    await vi.advanceTimersByTimeAsync(2);
+
+    expect(space.width).toBe(83);
+    expect(space.el.style.width).toBe("83px");
+    expect(space.el.style.minWidth).toBe("2px");
+    expect(saved).toEqual([83]);
+  });
+
+  it("uses the fallback width after all layout retries return zero", async () => {
+    vi.useFakeTimers();
+    const saved: number[] = [];
+    const space = new SpaceWidgetBase({
+      originalText: "`  `",
+      initialWidth: 0,
+      updateInitialWidth: (width) => saved.push(width),
+    });
+    space.generateDOM({});
+
+    await vi.runAllTimersAsync();
+
+    expect(space.width).toBe(50);
+    expect(space.el.style.width).toBe("50px");
+    expect(saved).toEqual([50]);
+  });
+
+  it("retries when observed space DOM is attached to the document", () => {
+    let onMutation: MutationCallback | undefined;
+    const observe = vi.fn();
+    const disconnect = vi.fn();
+    vi.stubGlobal(
+      "MutationObserver",
+      class {
+        constructor(callback: MutationCallback) {
+          onMutation = callback;
+        }
+        observe = observe;
+        disconnect = disconnect;
+      },
+    );
+
+    const saved: number[] = [];
+    const space = new SpaceWidgetBase({
+      originalText: "` `",
+      initialWidth: 0,
+      updateInitialWidth: (width) => saved.push(width),
+    });
+    space.generateDOM({ observe: true });
+    Object.defineProperty(space.el, "offsetLeft", {
+      configurable: true,
+      get: () => 6,
+    });
+
+    expect(observe).toHaveBeenCalledWith(
+      document,
+      expect.objectContaining({ childList: true, subtree: true }),
+    );
+    onMutation?.([], {} as MutationObserver);
+    expect(disconnect).not.toHaveBeenCalled();
+
+    document.body.appendChild(space.el);
+    onMutation?.([], {} as MutationObserver);
+
+    expect(space.width).toBe(24);
+    expect(saved).toEqual([24]);
+    expect(disconnect).toHaveBeenCalledTimes(1);
+    space.el.remove();
   });
 });

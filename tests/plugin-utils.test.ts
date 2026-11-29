@@ -127,4 +127,86 @@ describe("getWidgetLines", () => {
     ]);
     callout.remove();
   });
+
+  it("maps callout DOM with CodeMirror posAtDOM and stops at the next callout", () => {
+    const lines = [
+      "before",
+      "> [!note]",
+      "> first body line",
+      "> second body line",
+      "> [!warning]",
+      "> separate callout",
+      "after",
+    ];
+    const callout = document.createElement("div");
+    callout.className = "callout";
+    const target = document.createElement("span");
+    callout.appendChild(target);
+    document.body.appendChild(callout);
+
+    const posAtDOM = vi.fn(() => 20);
+    const posAtMouse = vi.fn(() => ({ line: 0, ch: 0 }));
+    const cm = {
+      posAtDOM,
+      state: {
+        doc: {
+          lines: lines.length,
+          lineAt: () => ({ number: 3 }),
+          line: (number: number) => ({ text: lines[number - 1] }),
+        },
+      },
+    };
+    const widget = {
+      lineStart: -1,
+      lineEnd: -1,
+      app: {
+        workspace: {
+          getActiveViewOfType: () => ({ editor: { cm, posAtMouse } }),
+        },
+      },
+    } as any;
+
+    expect(getWidgetLines(widget, { target } as unknown as MouseEvent)).toEqual([
+      1,
+      3,
+    ]);
+    expect(posAtDOM).toHaveBeenCalledWith(callout);
+    expect(posAtMouse).not.toHaveBeenCalled();
+    callout.remove();
+  });
+
+  it("uses posAtDOM for list blocks before falling back to the mouse position", () => {
+    const listItem = document.createElement("li");
+    const target = document.createElement("span");
+    listItem.appendChild(target);
+    document.body.appendChild(listItem);
+
+    const posAtDOM = vi.fn(() => 42);
+    const posAtMouse = vi.fn(() => ({ line: 1, ch: 0 }));
+    const widget = {
+      lineStart: -1,
+      lineEnd: -1,
+      app: {
+        workspace: {
+          getActiveViewOfType: () => ({
+            editor: {
+              cm: {
+                posAtDOM,
+                state: { doc: { lineAt: () => ({ number: 5 }) } },
+              },
+              posAtMouse,
+            },
+          }),
+        },
+      },
+    } as any;
+
+    expect(getWidgetLines(widget, { target } as unknown as MouseEvent)).toEqual([
+      4,
+      4,
+    ]);
+    expect(posAtDOM).toHaveBeenCalledWith(listItem);
+    expect(posAtMouse).not.toHaveBeenCalled();
+    listItem.remove();
+  });
 });

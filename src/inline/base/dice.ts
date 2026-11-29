@@ -106,7 +106,10 @@ export class DiceWidgetBase implements BaseWidget {
       this.value = parseInt(detailMatch[2]);
     } else {
       const maxVal = this.advantage ? this.max : this.quantity * this.max;
-      this.value = parseInt(valStr) || maxVal + this.add;
+      const parsedValue = parseInt(valStr);
+      this.value = Number.isNaN(parsedValue)
+        ? maxVal + this.add
+        : parsedValue;
     }
 
     if (params) {

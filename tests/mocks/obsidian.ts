@@ -1,3 +1,5 @@
+import { StateField } from "@codemirror/state";
+
 export class MenuItemMock {
   title = "";
   checked = false;
@@ -60,7 +62,10 @@ export class TFile {
 
 export class MarkdownView {}
 
-export const editorLivePreviewField = {};
+export const editorLivePreviewField = StateField.define({
+  create: () => true,
+  update: (value) => value,
+});
 
 export const addIcon = () => undefined;
 export const removeIcon = () => undefined;
