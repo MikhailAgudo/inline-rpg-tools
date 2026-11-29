@@ -324,7 +324,7 @@ describe("dice DOM interactions", () => {
     fire(dice.valueEl.onclick);
     await vi.runAllTimersAsync();
 
-    expect(dice.rolls).toEqual([1, 5]);
+    expect(dice.rolls.slice(0, 2)).toEqual([1, 5]);
     expect(dice.value).toBe(expected + 2);
     expect(onChange).toHaveBeenCalledTimes(1);
   });

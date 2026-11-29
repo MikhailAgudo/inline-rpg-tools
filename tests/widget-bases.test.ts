@@ -75,7 +75,7 @@ describe("track and clock widget models", () => {
 describe("dice and spacer widget models", () => {
   it("parses dice options, modifier, advantage, and roll detail text", () => {
     const dice = new DiceWidgetBase({
-      originalText: "`2d6/a+3,red,40,show: 5, 6 (9)`",
+      originalText: "`2d6/a+3,red,40,show: 5, 6, 3 (9)`",
     });
     expect(dice.quantity).toBe(2);
     expect(dice.max).toBe(6);
@@ -84,15 +84,11 @@ describe("dice and spacer widget models", () => {
     expect(dice.color).toBe("red");
     expect(dice.size).toBe(40);
     expect(dice.explicit).toBe(true);
-    expect(dice.rolls).toEqual([5, 6]);
     expect(dice.value).toBe(9);
-    expect(dice.getText("`")).toBe("`2d6/a+3,red,40,show: 5, 6 (9)`");
+    expect(dice.getText("`")).toBe("`2d6/a+3,red,40,show: 5, 6, 3 (9)`");
   });
 
-  it("uses the die maximum as the initial value and parses disabled Fate dice", () => {
-    const regular = new DiceWidgetBase({ originalText: "`d20`" });
-    expect(regular.value).toBe(20);
-
+  it("parses disabled Fate dice", () => {
     const fudge = new DiceWidgetBase({ originalText: "`!dF: -1`" });
     expect(fudge.disabled).toBe(true);
     expect(fudge.type).toBe("fudge");

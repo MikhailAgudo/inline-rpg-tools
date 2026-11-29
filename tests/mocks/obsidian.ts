@@ -62,6 +62,95 @@ export class TFile {
 
 export class MarkdownView {}
 
+export class PluginSettingTab {
+  app: any;
+  plugin: any;
+  containerEl: HTMLElement;
+
+  constructor(app: any, plugin: any) {
+    this.app = app;
+    this.plugin = plugin;
+    this.containerEl = document.createElement("div");
+  }
+
+  display(): void {}
+}
+
+export class ToggleComponentMock {
+  value = false;
+  disabled = false;
+  tooltip = "";
+  onChangeCb?: (value: boolean) => unknown;
+
+  setValue(value: boolean) {
+    this.value = value;
+    return this;
+  }
+
+  setDisabled(disabled: boolean) {
+    this.disabled = disabled;
+    return this;
+  }
+
+  setTooltip(tooltip: string) {
+    this.tooltip = tooltip;
+    return this;
+  }
+
+  onChange(cb: (value: boolean) => unknown) {
+    this.onChangeCb = cb;
+    return this;
+  }
+}
+
+export class Setting {
+  containerEl: HTMLElement;
+  name = "";
+  desc: string | DocumentFragment = "";
+  isHeading = false;
+  disabled = false;
+  classes: string[] = [];
+  toggles: ToggleComponentMock[] = [];
+
+  constructor(containerEl: HTMLElement) {
+    this.containerEl = containerEl;
+    const list = ((containerEl as any).__obsidianSettings ??= []);
+    list.push(this);
+  }
+
+  setName(name: string) {
+    this.name = name;
+    return this;
+  }
+
+  setDesc(desc: string | DocumentFragment) {
+    this.desc = desc;
+    return this;
+  }
+
+  setHeading() {
+    this.isHeading = true;
+    return this;
+  }
+
+  setDisabled(disabled: boolean) {
+    this.disabled = disabled;
+    return this;
+  }
+
+  setClass(cls: string) {
+    this.classes.push(cls);
+    return this;
+  }
+
+  addToggle(cb: (toggle: ToggleComponentMock) => unknown) {
+    const toggle = new ToggleComponentMock();
+    cb(toggle);
+    this.toggles.push(toggle);
+    return this;
+  }
+}
+
 export const editorLivePreviewField = StateField.define({
   create: () => true,
   update: (value) => value,
