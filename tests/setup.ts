@@ -69,3 +69,21 @@ Object.defineProperties(Element.prototype, {
 afterEach(() => {
   delete (globalThis as any).__lastObsidianMenu;
 });
+
+if (
+  typeof window !== "undefined" &&
+  typeof window.cancelAnimationFrame === "function"
+) {
+  const originalCancelAnimationFrame =
+    window.cancelAnimationFrame.bind(window);
+  const safeCancelAnimationFrame = (id: number) => {
+    if (typeof id === "number" && id < 0) return;
+    try {
+      originalCancelAnimationFrame(id);
+    } catch {
+      // happy-dom v12 passes numeric sentinel IDs directly to Node's clearImmediate
+    }
+  };
+  window.cancelAnimationFrame = safeCancelAnimationFrame;
+  globalThis.cancelAnimationFrame = safeCancelAnimationFrame;
+}
