@@ -1,8 +1,8 @@
 {
   "id": "inline-rpg-tools",
   "name": "Inline RPG Tools",
-  "version": "0.1.1",
-  "minAppVersion": "1.5.11",
+  "version": "0.2",
+  "minAppVersion": "1.14.0",
   "description": "",
   "author": "Mikhail Agudo",
   "authorUrl": "https://github.com/MikhailAgudo",

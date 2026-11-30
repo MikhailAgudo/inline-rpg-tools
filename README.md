@@ -4,7 +4,7 @@ An Obsidian plugin that brings interactive, clickable inline RPG elements direct
 
 Inline elements are the primary feature and are enabled by default in both Live Preview and Reading views.
 
-Inline RPG Tools is a fork of this wonderful plugin (https://github.com/alexkurowski/solo-toolkit). It removes features not related to inline elements, improves performance and fixes a few issues that Solo RPG Toolkit has.
+Inline RPG Tools is a fork of this wonderful plugin (https://github.com/alexkurowski/solo-toolkit) by Alex Kurowski. It removes features not related to inline elements, improves performance and fixes a few issues that Solo RPG Toolkit has.
 
 ---
 
