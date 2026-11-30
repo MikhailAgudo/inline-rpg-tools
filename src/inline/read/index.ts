@@ -6,13 +6,20 @@ import { ClockWidget, CLOCK_REGEX } from "./clock";
 import { DiceWidget, DICE_REGEX } from "./dice";
 import { SpaceWidget, SPACE_REGEX } from "./space";
 import Plugin from "../../main";
+import {
+  isInlineEnabled,
+  isInlineKindEnabled,
+  isInlineLocked,
+} from "../../settings";
 
 // Reading view inline elements
 export const soloToolkitPostprocessor = (plugin: Plugin) => {
   const spaceStore: Record<string, number> = {};
 
   return (element: HTMLElement, ctx: MarkdownPostProcessorContext) => {
-    if (!plugin.settings.inlineCounters) return;
+    const settings = plugin.settings;
+    if (!isInlineEnabled(settings)) return;
+    const locked = isInlineLocked(settings);
 
     const nodeList = element.findAll("code");
     if (!nodeList.length) return;
@@ -47,7 +54,10 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
       const mdText = `\`${node.innerText}\``;
 
       // `d20`
-      if (DICE_REGEX.test(mdText)) {
+      if (
+        DICE_REGEX.test(mdText) &&
+        isInlineKindEnabled(settings, "dice")
+      ) {
         const widget = new DiceWidget({
           app: plugin.app,
           file,
@@ -55,12 +65,16 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           lineEnd,
           index: indexMap.dice++,
           originalText: mdText,
+          locked,
         });
         node.replaceWith(widget.toDOM());
       }
 
       // `3`
-      if (COUNT_REGEX.test(mdText)) {
+      if (
+        COUNT_REGEX.test(mdText) &&
+        isInlineKindEnabled(settings, "count")
+      ) {
         const widget = new CountWidget({
           app: plugin.app,
           file,
@@ -68,12 +82,16 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           lineEnd,
           index: indexMap.count++,
           originalText: mdText,
+          locked,
         });
         node.replaceWith(widget.toDOM());
       }
 
       // `1/6`
-      if (COUNT_LIMIT_REGEX.test(mdText)) {
+      if (
+        COUNT_LIMIT_REGEX.test(mdText) &&
+        isInlineKindEnabled(settings, "count")
+      ) {
         const widget = new CountLimitWidget({
           app: plugin.app,
           file,
@@ -81,12 +99,16 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           lineEnd,
           index: indexMap.countLimit++,
           originalText: mdText,
+          locked,
         });
         node.replaceWith(widget.toDOM());
       }
 
       // `boxes:1/10`
-      if (TRACK_REGEX.test(mdText)) {
+      if (
+        TRACK_REGEX.test(mdText) &&
+        isInlineKindEnabled(settings, "track")
+      ) {
         const widget = new TrackWidget({
           app: plugin.app,
           file,
@@ -95,12 +117,16 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           index: indexMap.track++,
           originalText: mdText,
           highlight: plugin.settings.inlineProgressHighlight ?? true,
+          locked,
         });
         node.replaceWith(widget.toDOM());
       }
 
       // `clock:1/6` / `smclock: 1/6`
-      if (CLOCK_REGEX.test(mdText)) {
+      if (
+        CLOCK_REGEX.test(mdText) &&
+        isInlineKindEnabled(settings, "clock")
+      ) {
         const widget = new ClockWidget({
           app: plugin.app,
           file,
@@ -108,12 +134,16 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           lineEnd,
           index: indexMap.clock++,
           originalText: mdText,
+          locked,
         });
         node.replaceWith(widget.toDOM());
       }
 
       // ` `
-      if (SPACE_REGEX.test(mdText)) {
+      if (
+        SPACE_REGEX.test(mdText) &&
+        isInlineKindEnabled(settings, "space")
+      ) {
         const thisWidgetIndex = `${
           ctx.sourcePath
         }.${lineStart}.${lineEnd}.${indexMap.space++}`;

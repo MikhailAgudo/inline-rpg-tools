@@ -45,18 +45,75 @@ export const getInlineCodeSpan = (
   return { from, to, text: inner };
 };
 
+const stripBackticks = (text: string): string =>
+  text.replace(/^`+|`+$/g, "").trim();
+
+const posOfDOM = (view: EditorView, dom?: HTMLElement): number | null => {
+  if (!dom || typeof view.posAtDOM !== "function") return null;
+  try {
+    const pos = view.posAtDOM(dom);
+    return typeof pos === "number" ? pos : null;
+  } catch (e) {
+    return null;
+  }
+};
+
+/**
+ * Find the current document range of a widget's inline code.
+ *
+ * The syntax node a widget holds can be stale (e.g. after edits elsewhere
+ * in the document), so verify that the node still covers the widget's
+ * original text. Otherwise locate the closest matching code span, so a
+ * stale position never overwrites unrelated text.
+ */
+const resolveInlineCodeRange = (
+  view: EditorView,
+  node: SyntaxNode,
+  opts?: { originalText?: string; dom?: HTMLElement },
+): { from: number; to: number } | null => {
+  const doc = view.state.doc;
+  const expected = opts?.originalText ? stripBackticks(opts.originalText) : "";
+  if (!expected) return { from: node.from, to: node.to };
+
+  const inRange = node.from >= 0 && node.to <= doc.length && node.from <= node.to;
+  if (inRange && stripBackticks(doc.sliceString(node.from, node.to)) === expected) {
+    return { from: node.from, to: node.to };
+  }
+
+  const needle = `\`${expected}\``;
+  const content = doc.toString();
+  const anchor = posOfDOM(view, opts?.dom) ?? node.from;
+  let best: number | null = null;
+  for (
+    let index = content.indexOf(needle);
+    index !== -1;
+    index = content.indexOf(needle, index + 1)
+  ) {
+    if (best === null || Math.abs(index - anchor) < Math.abs(best - anchor)) {
+      best = index;
+    }
+  }
+
+  if (best === null) return null;
+  return { from: best, to: best + needle.length };
+};
+
 export const replaceInlineCode = (
   view: EditorView,
   node: SyntaxNode,
   getText: (wrap?: string) => string,
+  opts?: { originalText?: string; dom?: HTMLElement },
 ) => {
-  const current = view.state.doc.sliceString(node.from, node.to);
+  const range = resolveInlineCodeRange(view, node, opts);
+  if (!range) return;
+
+  const current = view.state.doc.sliceString(range.from, range.to);
   const wrap = isBacktickWrapped(current) ? "`" : "";
   view.dispatch({
     changes: [
       {
-        from: node.from,
-        to: node.to,
+        from: range.from,
+        to: range.to,
         insert: getText(wrap),
       },
     ],

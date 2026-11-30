@@ -1,84 +1,161 @@
 import { setTooltip } from "obsidian";
-import { capitalize, identity, nrollDetails, rollIntervals } from "src/utils";
+import {
+  capitalize,
+  COMPARE_SOURCE,
+  DiceFormula,
+  formatDiceResult,
+  FORMULA_SOURCE,
+  identity,
+  parseDiceFormula,
+  rollDiceFormula,
+  rollIntervals,
+} from "src/utils";
 import { createMenu, KNOWN_COLORS } from "./shared";
 import { BaseWidget, DomOptions } from "./types";
 
-export const DICE_REGEX =
-  /^`!?(sm|lg|s|l)?(\d+)?d([1-9]\d*|F)(\/[ad])?([+-]\d+)?([|,]#?[\w\d]+)*(( = |: )[^`]+)?`$/;
-export const DICE_REGEX_G =
-  /`!?(sm|lg|s|l)?(\d+)?d([1-9]\d*|F)(\/[ad])?([+-]\d+)?([|,]#?[\w\d]+)*(( = |: )[^`]+)?`/g;
+const PARAMS_SOURCE = "(?:[|,]#?[\\w\\d]+)*";
+const RESULT_SOURCE = "(?:(?: = |: )[^`]+)?";
+const DICE_SOURCE = `!?(?:sm|lg|s|l)?${FORMULA_SOURCE}(?:${COMPARE_SOURCE})?${PARAMS_SOURCE}${RESULT_SOURCE}`;
+
+export const DICE_REGEX = new RegExp(`^\`${DICE_SOURCE}\`$`);
+export const DICE_REGEX_G = new RegExp(`\`${DICE_SOURCE}\``, "g");
+
+const DICE_PARTS_REGEX = new RegExp(
+  `^(!)?(sm|lg|s|l)?(${FORMULA_SOURCE}(?:${COMPARE_SOURCE})?)(${PARAMS_SOURCE})(?:( = |: )(.*))?$`,
+);
+const DETAIL_REGEX = /^((?:-?\d+, )*-?\d+) \((.+)\)$/;
 
 const MIN_SIZE = 10;
 const SIZE_DEFAULT = 32;
 const SIZE_SMALL = 26;
 const SIZE_LARGE = 44;
+const MAX_REROLL_ATTEMPTS = 10;
 
 let rollLock = false;
+
+const parseResultValue = (text: string): number | string => {
+  const trimmed = text.trim();
+  if (/^[+-]?\d+$/.test(trimmed)) return parseInt(trimmed);
+  return trimmed;
+};
 
 export class DiceWidgetBase implements BaseWidget {
   type: "num" | "fudge" = "num";
 
+  /** Locked through the leading `!` in markdown */
   disabled: boolean;
+  /** Locked globally through plugin settings (not saved to markdown) */
+  locked: boolean;
   quantity: number;
   min: number = 1;
   max: number;
   add: number;
-  value: number;
+  /** Displayed result: a number, a string (e.g. Pass / Fail), or "" when not rolled */
+  value: number | string;
+  /** Numeric total of the latest roll */
+  total: number;
   color: string;
   size: number;
   explicit: boolean;
   advantage: "a" | "d" | null;
   rolls: number[] = [];
+  /** The formula exactly as written in markdown (including any comparison) */
+  formulaText: string;
+  formula: DiceFormula;
 
   el: HTMLElement;
   svgEl: SVGElement;
   valueEl: HTMLElement;
 
-  constructor(opts: { originalText: string }) {
+  constructor(opts: { originalText: string; locked?: boolean }) {
+    this.locked = !!opts.locked;
     this.parseValue(opts.originalText);
 
     if (this.size < MIN_SIZE) this.size = MIN_SIZE;
+  }
+
+  get isLocked(): boolean {
+    return this.disabled || this.locked;
   }
 
   private parseValue(text: string) {
     this.disabled = false;
     this.color = "";
     this.size = SIZE_DEFAULT;
+    this.type = "num";
     this.quantity = 1;
     this.min = 1;
     this.max = 20;
-    this.value = 20;
+    this.add = 0;
+    this.value = "";
+    this.total = 0;
     this.explicit = false;
     this.advantage = null;
     this.rolls = [];
+    this.formulaText = "d20";
 
     const normalized = text.replace(/^`+|`+$/g, "");
+    const match = normalized.match(DICE_PARTS_REGEX);
 
-    // Split text into parts
-    const [controlWithParams, value] = normalized.split(
-      normalized.includes("=") ? " = " : ": ",
+    let cSize = "";
+    let paramsText = "";
+    let valueText: string | undefined;
+
+    if (match) {
+      this.disabled = !!match[1];
+      cSize = match[2] || "";
+      this.formulaText = match[3];
+      paramsText = match[4] || "";
+      valueText = match[6];
+    } else {
+      // Lenient fallback: take everything before the result as the formula
+      const resultMatch = normalized.match(/^(.*?)(?:( = |: )(.*))?$/);
+      let control = resultMatch?.[1] ?? normalized;
+      valueText = resultMatch?.[3];
+      if (control.startsWith("!")) {
+        this.disabled = true;
+        control = control.substring(1);
+      }
+      const paramIndex = control.search(/[|,]/);
+      if (paramIndex !== -1) {
+        paramsText = control.substring(paramIndex);
+        control = control.substring(0, paramIndex);
+      }
+      this.formulaText = control.trim() || "d20";
+    }
+
+    this.formula = parseDiceFormula(this.formulaText) ?? {
+      terms: [
+        {
+          kind: "dice",
+          sign: 1,
+          quantity: 1,
+          fudge: false,
+          min: 1,
+          max: 20,
+          explode: null,
+          keep: null,
+          success: null,
+          advantage: null,
+        },
+      ],
+      comparison: null,
+    };
+
+    const firstDice = this.formula.terms.find((term) => term.kind === "dice");
+    if (firstDice && firstDice.kind === "dice") {
+      this.type = firstDice.fudge ? "fudge" : "num";
+      this.quantity = firstDice.quantity;
+      this.min = firstDice.min;
+      this.max = firstDice.max;
+      this.advantage = firstDice.advantage;
+    }
+    this.add = this.formula.terms.reduce(
+      (sum, term) => (term.kind === "const" ? sum + term.sign * term.value : sum),
+      0,
     );
-    const separator = controlWithParams.includes("|") ? "|" : ",";
-    const params: string[] = controlWithParams.split(separator);
-    const control: string = params.shift()!;
-
-    const cMatch = control.match(
-      /(!)?(sm|lg|s|l)?(\d+)?d(\d+|F)(\/[ad])?([+-]\d+)?/,
-    );
-    const cDisabled = !!cMatch?.[1];
-    const cSize = cMatch?.[2] || "";
-    const cQuantity = parseInt(cMatch?.[3] || "");
-    const cMax = parseInt(cMatch?.[4] || "");
-    const cAdvantage = cMatch?.[5] || "";
-    const cAdd = parseInt(cMatch?.[6] || "");
-
-    this.disabled = cDisabled;
-    this.advantage =
-      cAdvantage === "/a" ? "a" : cAdvantage === "/d" ? "d" : null;
-    this.quantity = cQuantity || 1;
 
     // Legacy size
-    this.size = SIZE_DEFAULT;
     if (cSize) {
       if (cSize.startsWith("s")) {
         this.size = SIZE_SMALL;
@@ -87,73 +164,67 @@ export class DiceWidgetBase implements BaseWidget {
       }
     }
 
-    this.quantity = cQuantity || 1;
-    this.max = cMax || 20;
-    this.add = cAdd || 0;
-
-    if (cMatch?.[4] === "F") {
-      this.type = "fudge";
-      this.min = -1;
-      this.max = 1;
-      this.value = parseInt(value || "") || 0;
-    }
-
-    const valStr = value ? value.trim() : "";
-    const detailMatch = valStr.match(/^((?:-?\d+, )*-?\d+) \((-?\d+)\)$/);
-
+    // Saved result
+    const valStr = valueText ? valueText.trim() : "";
+    const detailMatch = valStr.match(DETAIL_REGEX);
     if (detailMatch) {
       this.rolls = detailMatch[1].split(", ").map((n) => parseInt(n));
-      this.value = parseInt(detailMatch[2]);
-    } else {
-      const maxVal = this.advantage ? this.max : this.quantity * this.max;
-      const parsedValue = parseInt(valStr);
-      this.value = Number.isNaN(parsedValue)
-        ? maxVal + this.add
-        : parsedValue;
+      this.value = parseResultValue(detailMatch[2]);
+    } else if (valStr) {
+      this.value = parseResultValue(valStr);
+    }
+    if (typeof this.value === "number") {
+      this.total = this.value;
+    } else if (this.rolls.length) {
+      this.total = this.rolls.reduce((sum, n) => sum + n, 0);
     }
 
-    if (params) {
-      for (const param of params) {
-        if (param.match(/^\d+$/)) {
-          this.size = parseInt(param) || this.size;
-        } else if (param === "show") {
-          this.explicit = true;
-        } else {
-          this.color = param;
-        }
+    // Params
+    const params = paramsText
+      .split(/[|,]/)
+      .filter((param) => param.length > 0);
+    for (const param of params) {
+      if (param.match(/^\d+$/)) {
+        this.size = parseInt(param) || this.size;
+      } else if (param === "show") {
+        this.explicit = true;
+      } else {
+        this.color = param;
       }
     }
   }
 
   private roll() {
-    const { sum, rolls } = nrollDetails(
-      this.quantity,
-      this.min,
-      this.max,
-      this.value,
-    );
-
-    if (this.advantage === "a") {
-      this.value = Math.max(...rolls);
-    } else if (this.advantage === "d") {
-      this.value = Math.min(...rolls);
-    } else {
-      this.value = sum;
+    const previous = this.value;
+    let result = rollDiceFormula(this.formula);
+    for (
+      let attempt = 1;
+      attempt < MAX_REROLL_ATTEMPTS &&
+      typeof previous === "number" &&
+      result.value === previous;
+      attempt++
+    ) {
+      result = rollDiceFormula(this.formula);
     }
 
-    this.rolls = rolls;
-
-    if (this.add) this.value += this.add;
+    this.rolls = result.rolls;
+    this.total = result.total;
+    this.value = result.value;
     this.updateValue();
   }
 
-  private toggleDisable() {
-    this.disabled = !this.disabled;
-    if (this.disabled) {
+  private updateLockClass() {
+    if (!this.el) return;
+    if (this.isLocked) {
       this.el.classList.add("srt-dice-disabled");
     } else {
       this.el.classList.remove("srt-dice-disabled");
     }
+  }
+
+  private toggleDisable() {
+    this.disabled = !this.disabled;
+    this.updateLockClass();
   }
 
   private toggleExplicit() {
@@ -163,7 +234,7 @@ export class DiceWidgetBase implements BaseWidget {
   private updateValue() {
     let value = this.value.toString();
 
-    if (this.type === "fudge") {
+    if (this.type === "fudge" && typeof this.value === "number") {
       this.valueEl.classList.remove("srt-dice-fudge-single");
       if (this.value === -1) {
         value = "-";
@@ -181,43 +252,29 @@ export class DiceWidgetBase implements BaseWidget {
     }
 
     this.valueEl.innerText = value;
+    this.valueEl.classList.toggle("srt-dice-blank", this.value === "");
 
-    if (this.rolls.length > 0 && this.quantity > 1) {
-      const details = `${this.rolls.join(", ")} (${this.value})`;
-      setTooltip(this.el, details, { delay: 0 });
+    if (this.rolls.length > 1) {
+      setTooltip(this.el, formatDiceResult(this.rolls, this.value), {
+        delay: 0,
+      });
     } else {
-      const sizeText = [
-        this.quantity > 1 ? this.quantity : "",
-        "d",
-        this.type === "fudge" ? "F" : this.max,
-        this.advantage ? `/${this.advantage}` : "",
-        this.add ? (this.add > 0 ? `+${this.add}` : this.add) : "",
-      ]
-        .filter(identity)
-        .join("");
-      setTooltip(this.el, sizeText, { delay: 0 });
+      setTooltip(this.el, this.formulaText, { delay: 0 });
     }
   }
 
   getText(wrap = ""): string {
-    let valStr = this.value.toString();
-    if (this.rolls.length > 0 && this.quantity > 1) {
-      valStr = `${this.rolls.join(", ")} (${this.value})`;
-    }
+    const hasResult = this.value !== "";
 
     return [
       wrap,
       this.disabled ? "!" : "",
-      this.quantity > 1 ? this.quantity : "",
-      "d",
-      this.type === "fudge" ? "F" : this.max,
-      this.advantage ? `/${this.advantage}` : "",
-      this.add ? (this.add > 0 ? `+${this.add}` : this.add) : "",
+      this.formulaText,
       this.color ? `,${this.color}` : "",
       this.size !== SIZE_DEFAULT ? `,${this.size}` : "",
       this.explicit ? ",show" : "",
-      ": ",
-      valStr,
+      hasResult ? ": " : "",
+      hasResult ? formatDiceResult(this.rolls, this.value) : "",
       wrap,
     ]
       .filter(identity)
@@ -349,19 +406,9 @@ export class DiceWidgetBase implements BaseWidget {
   generateDOM({ onFocus, onChange }: DomOptions) {
     this.el = document.createElement("span");
     this.el.classList.add("srt-dice", `srt-dice-${this.type}`);
-    if (this.disabled) {
-      this.el.classList.add("srt-dice-disabled");
-    }
+    this.updateLockClass();
 
-    const sizeText = [
-      this.quantity > 1 ? this.quantity : "",
-      "d",
-      this.type === "fudge" ? "F" : this.max,
-      this.add ? (this.add > 0 ? `+${this.add}` : this.add) : "",
-    ]
-      .filter(identity)
-      .join("");
-
+    const sizeText = this.formulaText;
     setTooltip(this.el, sizeText, { delay: 0 });
 
     if (this.explicit) {
@@ -398,10 +445,11 @@ export class DiceWidgetBase implements BaseWidget {
       createMenu([
         {
           title: "Roll",
-          disabled: this.disabled,
-          onClick: () => {
+          disabled: this.isLocked,
+          onClick: (event) => {
+            if (this.isLocked) return;
             rollLock = true;
-            setTimeout(reroll, rollIntervals[i]);
+            setTimeout(() => reroll(event), rollIntervals[i]);
             setTimeout(() => {
               rollLock = false;
             }, 320);
@@ -517,7 +565,7 @@ export class DiceWidgetBase implements BaseWidget {
     this.valueEl.onclick = (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (this.disabled) return;
+      if (this.isLocked) return;
       if (rollLock) return;
       rollLock = true;
       setTimeout(() => reroll(event), rollIntervals[i]);

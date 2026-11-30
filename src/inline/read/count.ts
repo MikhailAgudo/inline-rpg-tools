@@ -24,6 +24,7 @@ export class CountWidget {
     lineEnd: number;
     index: number;
     originalText: string;
+    locked?: boolean;
   }) {
     this.base = new CountWidgetBase(opts);
 

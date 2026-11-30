@@ -1,4 +1,5 @@
-import { Plugin } from "obsidian";
+import { MarkdownView, Plugin } from "obsidian";
+import { EditorView } from "@codemirror/view";
 import { registerIcons, unregisterIcons } from "./icons";
 import {
   SoloToolkitSettingTab,
@@ -37,5 +38,33 @@ export default class SoloToolkitPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+    this.refreshViews();
+  }
+
+  /**
+   * Re-render inline elements in every open note so that setting changes
+   * apply immediately in both Live Preview and Reading view.
+   */
+  refreshViews() {
+    const workspace = this.app?.workspace;
+    if (!workspace) return;
+
+    try {
+      const leaves = workspace.getLeavesOfType?.("markdown") ?? [];
+      for (const leaf of leaves) {
+        const view = leaf.view;
+        if (!(view instanceof MarkdownView)) continue;
+
+        // Live Preview: an empty transaction lets the view plugin notice the change
+        const cm = (view.editor as unknown as { cm?: EditorView })?.cm;
+        cm?.dispatch?.({});
+
+        // Reading view
+        view.previewMode?.rerender?.(true);
+      }
+      workspace.updateOptions?.();
+    } catch (e) {
+      // Ignore refresh failures; the next render will pick up new settings
+    }
   }
 }

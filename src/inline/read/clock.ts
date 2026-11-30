@@ -24,6 +24,7 @@ export class ClockWidget {
     lineEnd: number;
     index: number;
     originalText: string;
+    locked?: boolean;
   }) {
     this.base = new ClockWidgetBase(opts);
 

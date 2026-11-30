@@ -17,6 +17,14 @@
     padding: var(--size-2-2);
     cursor: pointer;
   }
+
+  &.srt-count-disabled {
+    opacity: 0.7;
+
+    .clickable-icon {
+      cursor: default;
+    }
+  }
 }
 
 .srt-track {
@@ -59,6 +67,18 @@
         &:nth-child(5n) {
           border-color: var(--bold-color);
         }
+      }
+    }
+  }
+
+  &.srt-track-disabled {
+    opacity: 0.7;
+
+    .srt-track-btn {
+      cursor: default;
+
+      &:hover {
+        border-color: var(--text-normal);
       }
     }
   }
@@ -106,6 +126,15 @@
     circle[fill="currentColor"],
     path[fill="currentColor"] {
       fill: var(--text-normal);
+    }
+  }
+
+  &.srt-clock-disabled {
+    opacity: 0.7;
+
+    .srt-clock-btn,
+    .srt-clock-svg {
+      cursor: default;
     }
   }
 
@@ -182,6 +211,10 @@
   &.srt-dice-disabled {
     .srt-dice-btn-container {
       opacity: 0.7;
+    }
+
+    .srt-dice-btn {
+      cursor: default;
     }
   }
 

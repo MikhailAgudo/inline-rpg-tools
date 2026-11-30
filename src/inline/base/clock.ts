@@ -4,9 +4,9 @@ import { createMenu, KNOWN_COLORS } from "./shared";
 import { BaseWidget, DomOptions } from "./types";
 
 export const CLOCK_REGEX =
-  /^`(sm|lg|s|l)?(c|cl|clock)([|,]#?[\w\d]+)*: ?([+-]?\d+\/)?\d+`$/;
+  /^`!?(sm|lg|s|l)?(c|cl|clock)([|,]#?[\w\d]+)*: ?([+-]?\d+\/)?\d+`$/;
 export const CLOCK_REGEX_G =
-  /`(sm|lg|s|l)?(c|cl|clock)([|,]#?[\w\d]+)*: ?([+-]?\d+\/)?\d+`/g;
+  /`!?(sm|lg|s|l)?(c|cl|clock)([|,]#?[\w\d]+)*: ?([+-]?\d+\/)?\d+`/g;
 
 const MIN_VALUE = 0;
 const MIN_MAX = 1;
@@ -23,12 +23,20 @@ export class ClockWidgetBase implements BaseWidget {
   max: number;
   color: string;
   size: number;
+  /** Locked through the leading `!` in markdown */
+  disabled: boolean;
+  /** Locked globally through plugin settings (not saved to markdown) */
+  locked: boolean;
 
   el: HTMLElement;
   btnEl: HTMLElement;
   svgEl: SVGElement;
 
-  constructor(opts: { originalText: string }) {
+  constructor(opts: {
+    originalText: string;
+    locked?: boolean;
+  }) {
+    this.locked = !!opts.locked;
     this.parseValue(opts.originalText);
 
     if (this.max < MIN_MAX) this.max = MIN_MAX;
@@ -44,7 +52,10 @@ export class ClockWidgetBase implements BaseWidget {
     this.color = "";
     this.size = SIZE_DEFAULT;
 
-    const parts = text.replace(/^`+|`+$/g, "").split(":");
+    let normalized = text.replace(/^`+|`+$/g, "").trim();
+    this.disabled = normalized.startsWith("!");
+    if (this.disabled) normalized = normalized.substring(1);
+    const parts = normalized.split(":");
 
     const separator = parts[0].includes("|") ? "|" : ",";
     const params = parts[0].split(separator);
@@ -76,9 +87,24 @@ export class ClockWidgetBase implements BaseWidget {
     }
   }
 
+  get isLocked(): boolean {
+    return this.disabled || this.locked;
+  }
+
+  private updateLockClass() {
+    if (!this.el) return;
+    this.el.classList.toggle("srt-clock-disabled", this.isLocked);
+  }
+
+  private toggleDisable() {
+    this.disabled = !this.disabled;
+    this.updateLockClass();
+  }
+
   getText(wrap = ""): string {
     return [
       wrap,
+      this.disabled ? "!" : "",
       "clock",
       this.color ? `,${this.color}` : "",
       this.size !== SIZE_DEFAULT ? `,${this.size}` : "",
@@ -92,20 +118,24 @@ export class ClockWidgetBase implements BaseWidget {
       .join("");
   }
 
-  private setValue(newValue: number) {
+  private setValue(newValue: number): boolean {
+    if (this.isLocked) return false;
     this.value = newValue;
     if (this.value <= MIN_VALUE) this.value = MIN_VALUE;
     if (this.value > this.max) this.value = this.max;
     setTooltip(this.el, this.value.toString(), { delay: 0 });
     this.generateSvg();
+    return true;
   }
 
-  private addValue(add: number) {
+  private addValue(add: number): boolean {
+    if (this.isLocked) return false;
     this.value = this.value + add;
     if (this.value <= MIN_VALUE) this.value = MIN_VALUE;
     if (this.value > this.max) this.value = this.max;
     setTooltip(this.el, this.value.toString(), { delay: 0 });
     this.generateSvg();
+    return true;
   }
 
   private calculatePath(
@@ -187,6 +217,7 @@ export class ClockWidgetBase implements BaseWidget {
   generateDOM({ onFocus, onChange }: DomOptions) {
     this.el = document.createElement("span");
     this.el.classList.add("srt-clock");
+    this.updateLockClass();
     setTooltip(this.el, this.value.toString(), { delay: 0 });
 
     this.btnEl = this.el.createEl("button");
@@ -206,31 +237,31 @@ export class ClockWidgetBase implements BaseWidget {
       createMenu([
       {
         title: "Advance",
+        disabled: this.isLocked,
         onClick: (event) => {
-          this.addValue(1);
-          onChange?.(event);
+          if (this.addValue(1)) onChange?.(event);
         },
       },
       {
         title: "Subtract",
+        disabled: this.isLocked,
         onClick: (event) => {
-          this.addValue(-1);
-          onChange?.(event);
+          if (this.addValue(-1)) onChange?.(event);
         },
       },
       "-",
       {
         title: "Fill",
+        disabled: this.isLocked,
         onClick: (event) => {
-          this.setValue(this.max);
-          onChange?.(event);
+          if (this.setValue(this.max)) onChange?.(event);
         },
       },
       {
         title: "Reset",
+        disabled: this.isLocked,
         onClick: (event) => {
-          this.setValue(0);
-          onChange?.(event);
+          if (this.setValue(0)) onChange?.(event);
         },
       },
       "-",
@@ -299,6 +330,15 @@ export class ClockWidgetBase implements BaseWidget {
           },
         ],
       },
+      "-",
+      {
+        title: "Lock",
+        checked: this.disabled,
+        onClick: (event) => {
+          this.toggleDisable();
+          onChange?.(event);
+        },
+      },
       onFocus ? "-" : undefined,
       onFocus
         ? {
@@ -314,12 +354,10 @@ export class ClockWidgetBase implements BaseWidget {
     this.btnEl.onclick = (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (!event.shiftKey) {
-        this.addValue(1);
-      } else {
-        this.addValue(-1);
-      }
-      onChange?.(event);
+      const changed = !event.shiftKey
+        ? this.addValue(1)
+        : this.addValue(-1);
+      if (changed) onChange?.(event);
     };
     this.btnEl.oncontextmenu = (event) => {
       event.preventDefault();

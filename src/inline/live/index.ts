@@ -24,6 +24,12 @@ import { DiceWidget, DICE_REGEX } from "./dice";
 import { SpaceWidget, SPACE_REGEX } from "./space";
 import { getInlineCodeSpan, isInlineCodeNode } from "./shared";
 import Plugin from "../../main";
+import {
+  inlineSettingsSignature,
+  isInlineEnabled,
+  isInlineKindEnabled,
+  isInlineLocked,
+} from "../../settings";
 
 type WidgetKind =
   | "dice"
@@ -56,11 +62,13 @@ class TrackPlugin implements PluginValue {
   candidates: Candidate[] = [];
   lastSelection?: EditorSelection;
   lastHighlight?: boolean;
+  lastSettings?: string;
   cacheValid = false;
   spaceStore: Record<string, number> = {};
   spaceStoreIndex: Record<number, number> = {};
 
   constructor(view: EditorView) {
+    if (!isInlineEnabled(pluginRef?.settings)) return;
     this.rebuildDecorations(
       view,
       pluginRef?.settings?.inlineProgressHighlight ?? true,
@@ -69,13 +77,14 @@ class TrackPlugin implements PluginValue {
 
   update(update: ViewUpdate) {
     const isLivePreview = update.state.field(editorLivePreviewField);
-    const isEnabled = !!pluginRef?.settings?.inlineCounters && isLivePreview;
+    const isEnabled = isInlineEnabled(pluginRef?.settings) && isLivePreview;
 
     if (!isEnabled) {
       this.decorations = Decoration.none;
       this.candidates = [];
       this.lastSelection = undefined;
       this.cacheValid = false;
+      this.lastSettings = undefined;
       return;
     }
 
@@ -84,7 +93,8 @@ class TrackPlugin implements PluginValue {
       !this.cacheValid ||
       update.docChanged ||
       update.viewportChanged ||
-      highlight !== this.lastHighlight;
+      highlight !== this.lastHighlight ||
+      inlineSettingsSignature(pluginRef?.settings) !== this.lastSettings;
 
     if (candidatesAreStale) {
       this.rebuildDecorations(update.view, highlight);
@@ -126,6 +136,7 @@ class TrackPlugin implements PluginValue {
     this.decorations = builder.finish();
     this.lastSelection = view.state.selection;
     this.lastHighlight = highlight;
+    this.lastSettings = inlineSettingsSignature(pluginRef?.settings);
     this.cacheValid = true;
   }
 
@@ -170,12 +181,25 @@ class TrackPlugin implements PluginValue {
   }
 
   private getWidgetKind(text: string): WidgetKind | undefined {
-    if (DICE_REGEX.test(text)) return "dice";
-    if (COUNT_REGEX.test(text)) return "count";
-    if (COUNT_LIMIT_REGEX.test(text)) return "countlimit";
-    if (TRACK_REGEX.test(text)) return "track";
-    if (CLOCK_REGEX.test(text)) return "clock";
-    if (SPACE_REGEX.test(text)) return "space";
+    const settings = pluginRef?.settings;
+    if (DICE_REGEX.test(text)) {
+      return isInlineKindEnabled(settings, "dice") ? "dice" : undefined;
+    }
+    if (COUNT_REGEX.test(text)) {
+      return isInlineKindEnabled(settings, "count") ? "count" : undefined;
+    }
+    if (COUNT_LIMIT_REGEX.test(text)) {
+      return isInlineKindEnabled(settings, "count") ? "countlimit" : undefined;
+    }
+    if (TRACK_REGEX.test(text)) {
+      return isInlineKindEnabled(settings, "track") ? "track" : undefined;
+    }
+    if (CLOCK_REGEX.test(text)) {
+      return isInlineKindEnabled(settings, "clock") ? "clock" : undefined;
+    }
+    if (SPACE_REGEX.test(text)) {
+      return isInlineKindEnabled(settings, "space") ? "space" : undefined;
+    }
     return undefined;
   }
 
@@ -185,22 +209,40 @@ class TrackPlugin implements PluginValue {
     widgetIndex: number,
   ): WidgetType {
     const { node, text, kind, meta } = candidate;
+    const locked = isInlineLocked(pluginRef?.settings);
 
     switch (kind) {
       case "dice":
-        return new DiceWidget({ originalNode: node, originalText: text });
+        return new DiceWidget({
+          originalNode: node,
+          originalText: text,
+          locked,
+        });
       case "count":
-        return new CountWidget({ originalNode: node, originalText: text });
+        return new CountWidget({
+          originalNode: node,
+          originalText: text,
+          locked,
+        });
       case "countlimit":
-        return new CountLimitWidget({ originalNode: node, originalText: text });
+        return new CountLimitWidget({
+          originalNode: node,
+          originalText: text,
+          locked,
+        });
       case "track":
         return new TrackWidget({
           originalNode: node,
           originalText: text,
           highlight,
+          locked,
         });
       case "clock":
-        return new ClockWidget({ originalNode: node, originalText: text });
+        return new ClockWidget({
+          originalNode: node,
+          originalText: text,
+          locked,
+        });
       case "space":
         return new SpaceWidget({
           originalNode: node,

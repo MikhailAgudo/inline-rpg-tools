@@ -1,37 +1,63 @@
 import { setIcon } from "obsidian";
+import { createMenu } from "./shared";
 import { BaseWidget, DomOptions } from "./types";
 
-export const COUNT_REGEX = /^`[+-]?\d+`$/;
-export const COUNT_REGEX_G = /`[+-]?\d+`/g;
+export const COUNT_REGEX = /^`!?[+-]?\d+`$/;
+export const COUNT_REGEX_G = /`!?[+-]?\d+`/g;
 
 export class CountWidgetBase implements BaseWidget {
   value: number;
+  /** Locked through the leading `!` in markdown */
+  disabled: boolean;
+  /** Locked globally through plugin settings (not saved to markdown) */
+  locked: boolean;
 
   el: HTMLElement;
   minusEl: HTMLElement;
   valueEl: HTMLElement;
   plusEl: HTMLElement;
 
-  constructor(opts: { originalText: string }) {
+  constructor(opts: { originalText: string; locked?: boolean }) {
+    this.locked = !!opts.locked;
     this.parseValue(opts.originalText);
   }
 
-  private parseValue(text: string) {
-    this.value = parseInt(text.replace(/`/g, "")) || 0;
+  get isLocked(): boolean {
+    return this.disabled || this.locked;
   }
 
-  private addValue(add: number) {
+  private parseValue(text: string) {
+    let normalized = text.replace(/`/g, "").trim();
+    this.disabled = normalized.startsWith("!");
+    if (this.disabled) normalized = normalized.substring(1);
+    this.value = parseInt(normalized) || 0;
+  }
+
+  private addValue(add: number): boolean {
+    if (this.isLocked) return false;
     this.value += add;
     this.valueEl.innerText = this.value.toString();
+    return true;
+  }
+
+  private updateLockClass() {
+    if (!this.el) return;
+    this.el.classList.toggle("srt-count-disabled", this.isLocked);
+  }
+
+  private toggleDisable() {
+    this.disabled = !this.disabled;
+    this.updateLockClass();
   }
 
   getText(wrap = ""): string {
-    return `${wrap}${this.value.toString()}${wrap}`;
+    return `${wrap}${this.disabled ? "!" : ""}${this.value.toString()}${wrap}`;
   }
 
   generateDOM({ onFocus, onChange }: DomOptions) {
     this.el = document.createElement("span");
     this.el.classList.add("srt-count");
+    this.updateLockClass();
 
     this.minusEl = this.el.createEl("button");
     this.minusEl.classList.add("clickable-icon");
@@ -44,42 +70,61 @@ export class CountWidgetBase implements BaseWidget {
     this.plusEl.classList.add("clickable-icon");
     setIcon(this.plusEl, "plus");
 
+    const change = (add: number, event: MouseEvent) => {
+      if (this.addValue(add)) onChange?.(event);
+    };
+
+    const showMenu = (event: MouseEvent) => {
+      createMenu([
+        {
+          title: "Lock",
+          checked: this.disabled,
+          onClick: (event) => {
+            this.toggleDisable();
+            onChange?.(event);
+          },
+        },
+        onFocus ? "-" : undefined,
+        onFocus
+          ? {
+              title: "Edit",
+              onClick: () => {
+                onFocus();
+              },
+            }
+          : undefined,
+      ]).showAtMouseEvent(event);
+    };
+
     this.valueEl.onclick = () => {
       onFocus?.();
+    };
+    this.valueEl.oncontextmenu = (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      showMenu(event);
     };
 
     this.minusEl.onclick = (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (event.shiftKey) {
-        this.addValue(-10);
-      } else {
-        this.addValue(-1);
-      }
-      onChange?.(event);
+      change(event.shiftKey ? -10 : -1, event);
     };
     this.minusEl.oncontextmenu = (event) => {
       event.preventDefault();
       event.stopPropagation();
-      this.addValue(-10);
-      onChange?.(event);
+      change(-10, event);
     };
 
     this.plusEl.onclick = (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (event.shiftKey) {
-        this.addValue(10);
-      } else {
-        this.addValue(1);
-      }
-      onChange?.(event);
+      change(event.shiftKey ? 10 : 1, event);
     };
     this.plusEl.oncontextmenu = (event) => {
       event.preventDefault();
       event.stopPropagation();
-      this.addValue(10);
-      onChange?.(event);
+      change(10, event);
     };
   }
 }

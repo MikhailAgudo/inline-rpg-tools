@@ -24,6 +24,7 @@ export class CountLimitWidget {
     lineEnd: number;
     index: number;
     originalText: string;
+    locked?: boolean;
   }) {
     this.base = new CountLimitWidgetBase(opts);
 

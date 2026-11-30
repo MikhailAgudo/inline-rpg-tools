@@ -24,6 +24,7 @@ export class DiceWidget {
     lineEnd: number;
     index: number;
     originalText: string;
+    locked?: boolean;
   }) {
     this.base = new DiceWidgetBase(opts);
 

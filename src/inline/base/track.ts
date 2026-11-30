@@ -4,9 +4,9 @@ import { createMenu, KNOWN_COLORS } from "./shared";
 import { BaseWidget, DomOptions } from "./types";
 
 export const TRACK_REGEX =
-  /^`(sm|lg|s|l)?(b|box|boxes|circle|circles)([|,]#?[\w\d]+)*: ?([+-]?\d+\/)?\d+`$/;
+  /^`!?(sm|lg|s|l)?(b|box|boxes|circle|circles)([|,]#?[\w\d]+)*: ?([+-]?\d+\/)?\d+`$/;
 export const TRACK_REGEX_G =
-  /`(sm|lg|s|l)?(b|box|boxes|circle|circles)([|,]#?[\w\d]+)*: ?([+-]?\d+\/)?\d+`/g;
+  /`!?(sm|lg|s|l)?(b|box|boxes|circle|circles)([|,]#?[\w\d]+)*: ?([+-]?\d+\/)?\d+`/g;
 
 const MIN_VALUE = 0;
 const MIN_MAX = 1;
@@ -23,12 +23,21 @@ export class TrackWidgetBase implements BaseWidget {
   max: number;
   color: string;
   size: number;
+  /** Locked through the leading `!` in markdown */
+  disabled: boolean;
+  /** Locked globally through plugin settings (not saved to markdown) */
+  locked: boolean;
   highlight: boolean;
 
   el: HTMLElement;
   btnEls: HTMLElement[];
 
-  constructor(opts: { originalText: string; highlight: boolean }) {
+  constructor(opts: {
+    originalText: string;
+    highlight: boolean;
+    locked?: boolean;
+  }) {
+    this.locked = !!opts.locked;
     this.highlight = opts.highlight;
 
     this.parseValue(opts.originalText);
@@ -44,7 +53,10 @@ export class TrackWidgetBase implements BaseWidget {
     this.value = 0;
     this.max = 0;
 
-    const parts = text.replace(/^`+|`+$/g, "").split(":");
+    let normalized = text.replace(/^`+|`+$/g, "").trim();
+    this.disabled = normalized.startsWith("!");
+    if (this.disabled) normalized = normalized.substring(1);
+    const parts = normalized.split(":");
 
     const separator = parts[0].includes("|") ? "|" : ",";
     const params = parts[0].split(separator);
@@ -83,9 +95,24 @@ export class TrackWidgetBase implements BaseWidget {
     }
   }
 
+  get isLocked(): boolean {
+    return this.disabled || this.locked;
+  }
+
+  private updateLockClass() {
+    if (!this.el) return;
+    this.el.classList.toggle("srt-track-disabled", this.isLocked);
+  }
+
+  private toggleDisable() {
+    this.disabled = !this.disabled;
+    this.updateLockClass();
+  }
+
   getText(wrap = ""): string {
     return [
       wrap,
+      this.disabled ? "!" : "",
       this.shape,
       this.color ? `,${this.color}` : "",
       this.size !== SIZE_DEFAULT ? `,${this.size}` : "",
@@ -99,7 +126,8 @@ export class TrackWidgetBase implements BaseWidget {
       .join("");
   }
 
-  private setValue(newValue: number) {
+  private setValue(newValue: number): boolean {
+    if (this.isLocked) return false;
     if (this.value > newValue + 1) {
       this.value = newValue + 1;
     } else if (this.value === newValue + 1) {
@@ -110,20 +138,25 @@ export class TrackWidgetBase implements BaseWidget {
     if (this.value <= MIN_VALUE) this.value = MIN_VALUE;
     if (this.value > this.max) this.value = this.max;
     this.updateButtons();
+    return true;
   }
 
-  private setValueTo(newValue: number) {
+  private setValueTo(newValue: number): boolean {
+    if (this.isLocked) return false;
     this.value = newValue;
     if (this.value <= MIN_VALUE) this.value = MIN_VALUE;
     if (this.value > this.max) this.value = this.max;
     this.updateButtons();
+    return true;
   }
 
-  private addValue(add: number) {
+  private addValue(add: number): boolean {
+    if (this.isLocked) return false;
     this.value += add;
     if (this.value <= MIN_VALUE) this.value = MIN_VALUE;
     if (this.value > this.max) this.value = this.max;
     this.updateButtons();
+    return true;
   }
 
   private updateButtons() {
@@ -155,6 +188,7 @@ export class TrackWidgetBase implements BaseWidget {
   generateDOM({ onFocus, onChange }: DomOptions) {
     this.el = document.createElement("span");
     this.el.classList.add("srt-track");
+    this.updateLockClass();
     if (this.highlight) {
       this.el.classList.add("srt-track-highlight");
     }
@@ -163,31 +197,31 @@ export class TrackWidgetBase implements BaseWidget {
       createMenu([
       {
         title: "Advance",
+        disabled: this.isLocked,
         onClick: (event) => {
-          this.addValue(1);
-          onChange?.(event);
+          if (this.addValue(1)) onChange?.(event);
         },
       },
       {
         title: "Subtract",
+        disabled: this.isLocked,
         onClick: (event) => {
-          this.addValue(-1);
-          onChange?.(event);
+          if (this.addValue(-1)) onChange?.(event);
         },
       },
       "-",
       {
         title: "Fill",
+        disabled: this.isLocked,
         onClick: (event) => {
-          this.setValueTo(this.max);
-          onChange?.(event);
+          if (this.setValueTo(this.max)) onChange?.(event);
         },
       },
       {
         title: "Reset",
+        disabled: this.isLocked,
         onClick: (event) => {
-          this.setValueTo(0);
-          onChange?.(event);
+          if (this.setValueTo(0)) onChange?.(event);
         },
       },
       "-",
@@ -277,6 +311,15 @@ export class TrackWidgetBase implements BaseWidget {
           },
         ],
       },
+      "-",
+      {
+        title: "Lock",
+        checked: this.disabled,
+        onClick: (event) => {
+          this.toggleDisable();
+          onChange?.(event);
+        },
+      },
       onFocus ? "-" : undefined,
       onFocus
         ? {
@@ -302,8 +345,7 @@ export class TrackWidgetBase implements BaseWidget {
       btnEl.onclick = (event) => {
         event.preventDefault();
         event.stopPropagation();
-        this.setValue(i);
-        onChange?.(event);
+        if (this.setValue(i)) onChange?.(event);
       };
       setTooltip(btnEl, (i + 1).toString(), { delay: 0 });
       this.btnEls.push(btnEl);

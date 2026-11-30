@@ -25,6 +25,7 @@ export class TrackWidget {
     index: number;
     originalText: string;
     highlight: boolean;
+    locked?: boolean;
   }) {
     this.base = new TrackWidgetBase(opts);
 
