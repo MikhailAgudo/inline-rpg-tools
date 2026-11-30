@@ -21,6 +21,18 @@ Write dice notation in inline code, and it renders as an interactive dice button
   - Disadvantage (roll multiple, take lowest): `` `2d20/d` ``
 - Custom colors: `` `d20,red` ``, `` `d6,#fb464c` ``
 - Fudge / Fate dice: `` `4dF` ``
+- Keep / drop dice:
+  - Keep highest: `` `4d6kh3` `` (roll four d6, keep the three highest)
+  - Keep lowest: `` `2d20kl1` ``
+  - Drop lowest: `` `3d6dl1` ``
+  - Drop highest: `` `4d10dh2` ``
+- Exploding dice: `` `1d4!` `` (re-roll and add on the maximum, up to 100 explosions), capped: `` `1d4!2` ``, multiple: `` `3d6!` ``
+- Dice pools: `` `3d6sa3` `` (each die strictly above 3 is a success), `` `3d20sb12` `` (each die strictly below 12 is a success). Results are shown as `1` (success) and `0` (failure).
+- Versus checks: `` `d20 > 10` ``, `` `2d6>=7` ``, `` `d20 < 5` ``, `` `3d6 <= -2` `` — shows `Pass` or `Fail` (in parentheses after the dice when several dice are rolled).
+- Compound formulas: `` `2 + 2d6 + 1d4 + 8` ``, `` `2d6 - 1d4 - 2 > 3` `` — every die is listed, followed by the modifiers, then the total in parentheses.
+- Saved results may be any text, e.g. `` `d20: Critical!` ``.
+- An unrolled die is blank (only the die graphic is shown, in its configured color).
+- Lock a die with a leading `!`: `` `!d20` ``.
 - Left click rolls a new value.
 - Right click / long-press opens a menu with additional options (reroll, color selection, advantage toggle, modifiers).
 
@@ -34,6 +46,7 @@ Quick dynamic counters for tracking HP, spell slots, currency, resources, and mo
   - Shift-click or Right-click: ±10
 - Counter with a maximum limit: `` `3/10` ``
   - Right-click / context menu allows adding/subtracting value or max, resetting to max, draining to 0, or converting into boxes/clocks.
+- Lock a counter with a leading `!`: `` `!5` ``, `` `!3/10` `` (or use **Lock** in its context menu; for simple counters right-click the value).
 
 ---
 
@@ -45,6 +58,7 @@ Visual checkable box tracks for tracking damage, harm, conditions, or clocks:
 - Click any box to fill or empty up to that position.
 - Right-click context menu lets you reset, clear, adjust maximum, or change colors.
 - By default, every 5th box is highlighted for quick readability (can be toggled in settings).
+- Lock a track with a leading `!`: `` `!boxes: 1/5` `` (or use **Lock** in its context menu).
 
 ---
 
@@ -56,6 +70,7 @@ PbtA / Blades in the Dark style circular segmented countdown clocks:
 - Large clock: `` `lgclock: 0/8` `` or `` `lc:0/8` ``
 - Click to advance segments.
 - Right-click context menu to change segment count, color, clear, fill, or convert tracker style.
+- Lock a clock with a leading `!`: `` `!clock: 1/6` `` (or use **Lock** in its context menu).
 
 ---
 
@@ -72,6 +87,8 @@ AC ` ` `16`
 ## Settings
 
 - **Enable inline elements**: Toggle inline processing on or off (Enabled by default).
+- **Enable inline dice / counters / progress tracks / clocks / tab stops**: Toggle each element type individually (all enabled by default).
+- **Lock all inline elements**: Prevent every interactive element from changing, without adding `!` to the markdown (Disabled by default).
 - **Mark every 5th progress box**: Emphasize every fifth box in progress box tracks for quicker scanning (Enabled by default).
 
 ---
