@@ -1,9 +1,10 @@
 import { syntaxTree } from "@codemirror/language";
-import { SyntaxNode } from "@lezer/common";
 import {
+  ChangeSet,
   EditorSelection,
   RangeSetBuilder,
   SelectionRange,
+  StateEffect,
 } from "@codemirror/state";
 import {
   Decoration,
@@ -23,7 +24,7 @@ import { ClockWidget, CLOCK_REGEX } from "./clock";
 import { DiceWidget, DICE_REGEX } from "./dice";
 import { SpaceWidget, SPACE_REGEX } from "./space";
 import { WidthCache } from "../base";
-import { getInlineCodeSpan, isInlineCodeNode } from "./shared";
+import { getInlineCodeSpan, isInlineCodeNode, SourceRange } from "./shared";
 import Plugin from "../../main";
 import {
   inlineSettingsSignature,
@@ -45,7 +46,7 @@ type Candidate = {
   to: number;
   spanFrom: number;
   spanTo: number;
-  node: SyntaxNode;
+  node: SourceRange;
   text: string;
   meta: string;
   kind: WidgetKind;
@@ -56,6 +57,17 @@ type Candidate = {
 type PositionRange = { from: number; to: number };
 
 let pluginRef: Plugin;
+
+/**
+ * Dispatch this after the plugin settings change so Live Preview widgets are
+ * rebuilt. Without it, updates skip re-reading the settings.
+ */
+export const refreshInlineWidgets = StateEffect.define<null>();
+
+const hasRefreshEffect = (update: ViewUpdate): boolean =>
+  update.transactions.some((tr) =>
+    tr.effects.some((effect) => effect.is(refreshInlineWidgets)),
+  );
 
 // Live preview mode inline elements
 class TrackPlugin implements PluginValue {
@@ -92,16 +104,29 @@ class TrackPlugin implements PluginValue {
     }
 
     const highlight = pluginRef?.settings?.inlineProgressHighlight ?? true;
+    // Settings only change through the refresh effect, so the signature is
+    // computed once per settings change rather than on every update
+    const settingsChanged =
+      highlight !== this.lastHighlight ||
+      (hasRefreshEffect(update) &&
+        inlineSettingsSignature(pluginRef?.settings) !== this.lastSettings);
     const candidatesAreStale =
       !this.cacheValid ||
+      settingsChanged ||
       update.docChanged ||
       update.viewportChanged ||
-      this.syntaxTreeAdvanced(update) ||
-      highlight !== this.lastHighlight ||
-      inlineSettingsSignature(pluginRef?.settings) !== this.lastSettings;
+      this.syntaxTreeAdvanced(update);
 
     if (candidatesAreStale) {
-      this.rebuildDecorations(update.view, highlight);
+      // Keep existing widgets for unchanged elements unless the settings
+      // changed how every widget is drawn
+      const reuse = this.cacheValid && !settingsChanged;
+      this.rebuildDecorations(
+        update.view,
+        highlight,
+        reuse ? update.changes : undefined,
+        reuse,
+      );
       return;
     }
 
@@ -126,16 +151,49 @@ class TrackPlugin implements PluginValue {
     return syntaxTree(update.state) !== this.lastTree;
   }
 
-  private rebuildDecorations(view: EditorView, highlight: boolean) {
+  /**
+   * Find the elements in view and decorate them. With `reuse`, an element
+   * whose text and position (mapped through `changes`) are unchanged keeps
+   * its widget, so typing elsewhere doesn't construct and parse every widget
+   * in view again.
+   */
+  private rebuildDecorations(
+    view: EditorView,
+    highlight: boolean,
+    changes?: ChangeSet,
+    reuse = false,
+  ) {
+    const previous = new Map<string, Candidate>();
+    if (reuse) {
+      for (const candidate of this.candidates) {
+        if (!candidate.decoration) continue;
+        let spanFrom = candidate.spanFrom;
+        if (changes && !changes.empty) {
+          if (changes.touchesRange(candidate.spanFrom, candidate.spanTo)) {
+            continue;
+          }
+          spanFrom = changes.mapPos(candidate.spanFrom);
+        }
+        previous.set(`${spanFrom}:${candidate.text}`, candidate);
+      }
+    }
+
     const candidates = this.collectCandidates(view);
     const builder = new RangeSetBuilder<Decoration>();
     let widgetIndex = 0;
 
     for (const candidate of candidates) {
-      const widget = this.createWidget(candidate, highlight, widgetIndex);
+      const kept = previous.get(`${candidate.spanFrom}:${candidate.text}`);
+      if (kept?.decoration && kept.kind === candidate.kind) {
+        candidate.decoration = kept.decoration;
+        const widget = kept.decoration.spec.widget as { node: SourceRange };
+        widget.node = candidate.node;
+      } else {
+        const widget = this.createWidget(candidate, highlight, widgetIndex);
+        candidate.decoration = Decoration.replace({ widget });
+      }
       if (candidate.kind === "space") widgetIndex++;
 
-      candidate.decoration = Decoration.replace({ widget });
       candidate.decorated = !this.isRangeSelected(
         candidate.spanFrom,
         candidate.spanTo,
@@ -184,7 +242,7 @@ class TrackPlugin implements PluginValue {
             to: node.to,
             spanFrom: span.from,
             spanTo: span.to,
-            node: node.node,
+            node: { from: node.from, to: node.to },
             text,
             meta: `${span.from}:${span.to}:${text}`,
             kind,

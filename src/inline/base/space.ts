@@ -1,4 +1,4 @@
-import { BaseWidget, DomOptions } from "./types";
+import { BaseWidget, createRoot, DomOptions } from "./types";
 
 export const SPACE_REGEX = /^` +`$/;
 
@@ -6,8 +6,18 @@ const RETRY_COUNT = 20;
 const RETRY_DELAY = 2;
 const TAB_SIZE = 30;
 
+/**
+ * Run a layout read and then a write. Live Preview passes CodeMirror's
+ * `requestMeasure`, which batches every widget's reads before any writes.
+ */
+export type MeasureScheduler = (
+  read: () => number,
+  write: (left: number) => void,
+) => void;
+
 interface SpaceOptions {
   observe?: boolean;
+  schedule?: MeasureScheduler;
 }
 
 /** Remembered spacer widths, capped so edits and scrolling can't grow it forever */
@@ -62,38 +72,47 @@ export class SpaceWidgetBase implements BaseWidget {
     this.el.style.minWidth = `2px`;
   }
 
+  private schedule?: MeasureScheduler;
+
+  private widthAt(left: number): number {
+    return TAB_SIZE - (left % TAB_SIZE) + TAB_SIZE * (this.size - 1);
+  }
+
+  /**
+   * Size the spacer so it ends on the next tab stop. Its position is only
+   * known once it is laid out, so retry a few times before falling back.
+   */
   private updateWidth(triesLeft: number) {
     if (triesLeft < 0) {
       this.setWidth(50);
       return;
     }
 
-    if (triesLeft === RETRY_COUNT) {
-      const left = this.el.offsetLeft;
+    const read = () => this.el.offsetLeft;
+    const write = (left: number) => {
       if (left === 0) {
         this.updateWidth(triesLeft - 1);
-        return;
       } else {
-        const width = TAB_SIZE - (left % TAB_SIZE) + TAB_SIZE * (this.size - 1);
-        this.setWidth(width);
+        this.setWidth(this.widthAt(left));
       }
+    };
+
+    if (this.schedule) {
+      this.schedule(read, write);
+    } else if (triesLeft === RETRY_COUNT && this.el.isConnected) {
+      // Already in the page (e.g. just inserted): measure right away
+      write(read());
+    } else if (triesLeft === RETRY_COUNT) {
+      // A detached element has no position yet; skip the forced layout read
+      this.updateWidth(triesLeft - 1);
     } else {
-      setTimeout(() => {
-        const left = this.el.offsetLeft;
-        if (left === 0) {
-          this.updateWidth(triesLeft - 1);
-          return;
-        } else {
-          const width =
-            TAB_SIZE - (left % TAB_SIZE) + TAB_SIZE * (this.size - 1);
-          this.setWidth(width);
-        }
-      }, RETRY_DELAY);
+      setTimeout(() => write(read()), RETRY_DELAY);
     }
   }
 
-  generateDOM({ onFocus, observe }: DomOptions & SpaceOptions) {
-    this.el = document.createElement("span");
+  generateDOM({ onFocus, observe, schedule, doc }: DomOptions & SpaceOptions) {
+    this.schedule = schedule;
+    this.el = createRoot(doc);
     this.el.classList.add("srt-space");
 
     if (this.width) {

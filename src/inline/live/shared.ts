@@ -1,6 +1,8 @@
-import { SyntaxNode } from "@lezer/common";
 import { Text } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
+
+/** Document positions of a widget's inline code */
+export type SourceRange = { from: number; to: number };
 
 export const isInlineCodeNode = (name: string): boolean => {
   if (name.includes("formatting")) return false;
@@ -61,16 +63,16 @@ const posOfDOM = (view: EditorView, dom?: HTMLElement): number | null => {
 /**
  * Find the current document range of a widget's inline code.
  *
- * The syntax node a widget holds can be stale (e.g. after edits elsewhere
- * in the document), so verify that the node still covers the widget's
- * original text. Otherwise locate the closest matching code span, so a
- * stale position never overwrites unrelated text.
+ * The positions a widget holds can be stale (e.g. after edits elsewhere
+ * in the document), so verify that they still cover the widget's original
+ * text. Otherwise locate the closest matching code span, so a stale position
+ * never overwrites unrelated text.
  */
 const resolveInlineCodeRange = (
   view: EditorView,
-  node: SyntaxNode,
+  node: SourceRange,
   opts?: { originalText?: string; dom?: HTMLElement },
-): { from: number; to: number } | null => {
+): SourceRange | null => {
   const doc = view.state.doc;
   const expected = opts?.originalText ? stripBackticks(opts.originalText) : "";
   if (!expected) return { from: node.from, to: node.to };
@@ -81,16 +83,41 @@ const resolveInlineCodeRange = (
   }
 
   const needle = `\`${expected}\``;
-  const content = doc.toString();
-  const anchor = posOfDOM(view, opts?.dom) ?? node.from;
-  let best: number | null = null;
-  for (
-    let index = content.indexOf(needle);
-    index !== -1;
-    index = content.indexOf(needle, index + 1)
-  ) {
-    if (best === null || Math.abs(index - anchor) < Math.abs(best - anchor)) {
-      best = index;
+  const anchor = Math.min(
+    Math.max(posOfDOM(view, opts?.dom) ?? node.from, 0),
+    doc.length,
+  );
+
+  // The widget's own line is the likely place; search it before the rest of
+  // the note, and go line by line instead of copying the whole note
+  const closestOnLine = (lineNumber: number): number | null => {
+    const line = doc.line(lineNumber);
+    let best: number | null = null;
+    for (
+      let index = line.text.indexOf(needle);
+      index !== -1;
+      index = line.text.indexOf(needle, index + 1)
+    ) {
+      const pos = line.from + index;
+      if (best === null || Math.abs(pos - anchor) < Math.abs(best - anchor)) {
+        best = pos;
+      }
+    }
+    return best;
+  };
+
+  const anchorLine = doc.lineAt(anchor).number;
+  let best = closestOnLine(anchorLine);
+  if (best === null) {
+    for (let lineNumber = 1; lineNumber <= doc.lines; lineNumber++) {
+      if (lineNumber === anchorLine) continue;
+      const pos = closestOnLine(lineNumber);
+      if (
+        pos !== null &&
+        (best === null || Math.abs(pos - anchor) < Math.abs(best - anchor))
+      ) {
+        best = pos;
+      }
     }
   }
 
@@ -100,7 +127,7 @@ const resolveInlineCodeRange = (
 
 export const replaceInlineCode = (
   view: EditorView,
-  node: SyntaxNode,
+  node: SourceRange,
   getText: (wrap?: string) => string,
   opts?: { originalText?: string; dom?: HTMLElement },
 ) => {
@@ -120,7 +147,7 @@ export const replaceInlineCode = (
   });
 };
 
-export const focusOnNode = (view: EditorView, node: SyntaxNode) => {
+export const focusOnNode = (view: EditorView, node: SourceRange) => {
   const pos = node.to;
   view.dispatch({
     selection: { anchor: pos, head: pos },

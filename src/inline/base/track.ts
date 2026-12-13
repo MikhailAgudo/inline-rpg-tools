@@ -1,7 +1,7 @@
 import { setTooltip } from "obsidian";
 import { capitalize, identity } from "src/utils";
 import { createMenu, KNOWN_COLORS } from "./shared";
-import { BaseWidget, DomOptions } from "./types";
+import { BaseWidget, createRoot, DomOptions } from "./types";
 
 export const TRACK_REGEX =
   /^`!?(sm|lg|s|l)?(b|box|boxes|circle|circles)([|,]#?[\w\d]+)*: ?([+-]?\d+\/)?\d+`$/;
@@ -185,8 +185,8 @@ export class TrackWidgetBase implements BaseWidget {
     }
   }
 
-  generateDOM({ onFocus, onChange }: DomOptions) {
-    this.el = document.createElement("span");
+  generateDOM({ onFocus, onChange, doc }: DomOptions) {
+    this.el = createRoot(doc);
     this.el.classList.add("srt-track");
     this.updateLockClass();
     if (this.highlight) {

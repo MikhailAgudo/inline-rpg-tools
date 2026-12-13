@@ -10,7 +10,7 @@ import {
   rollDiceFormula,
 } from "src/utils";
 import { createMenu, KNOWN_COLORS } from "./shared";
-import { BaseWidget, DomOptions } from "./types";
+import { BaseWidget, createRoot, DomOptions } from "./types";
 
 const PARAMS_SOURCE = "(?:[|,]#?[\\w\\d]+)*";
 const RESULT_SOURCE = "(?:(?: = |: )[^`]+)?";
@@ -256,7 +256,7 @@ export class DiceWidgetBase implements BaseWidget {
       }
     }
 
-    this.valueEl.innerText = value;
+    this.valueEl.textContent = value;
     this.valueEl.classList.toggle("srt-dice-blank", this.value === "");
 
     if (this.rolls.length > 1) {
@@ -408,8 +408,8 @@ export class DiceWidgetBase implements BaseWidget {
     }
   }
 
-  generateDOM({ onFocus, onChange }: DomOptions) {
-    this.el = document.createElement("span");
+  generateDOM({ onFocus, onChange, doc }: DomOptions) {
+    this.el = createRoot(doc);
     this.el.classList.add("srt-dice", `srt-dice-${this.type}`);
     this.updateLockClass();
 
@@ -419,7 +419,7 @@ export class DiceWidgetBase implements BaseWidget {
     if (this.explicit) {
       const expEl = this.el.createEl("span");
       expEl.classList.add("srt-dice-size");
-      expEl.innerText = `${sizeText} = `;
+      expEl.textContent = `${sizeText} = `;
 
       expEl.onclick = (event) => {
         event.preventDefault();

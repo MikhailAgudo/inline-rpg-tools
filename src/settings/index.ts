@@ -182,8 +182,8 @@ const newDesc = (...lines: string[]) => {
   const el = new DocumentFragment();
 
   for (const line of lines) {
-    const lineEl = document.createElement("div");
-    lineEl.innerText = line;
+    const lineEl = (typeof activeDocument !== "undefined" ? activeDocument : document).createElement("div");
+    lineEl.textContent = line;
     el.append(lineEl);
   }
 

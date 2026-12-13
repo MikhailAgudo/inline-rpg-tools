@@ -6,7 +6,7 @@ import {
   SoloToolkitSettings,
   DEFAULT_SETTINGS,
 } from "./settings";
-import { soloToolkitExtension } from "./inline/live";
+import { refreshInlineWidgets, soloToolkitExtension } from "./inline/live";
 import { soloToolkitPostprocessor } from "./inline/read";
 
 export default class SoloToolkitPlugin extends Plugin {
@@ -55,14 +55,13 @@ export default class SoloToolkitPlugin extends Plugin {
         const view = leaf.view;
         if (!(view instanceof MarkdownView)) continue;
 
-        // Live Preview: an empty transaction lets the view plugin notice the change
+        // Live Preview: tell the view plugin to re-read the settings
         const cm = (view.editor as unknown as { cm?: EditorView })?.cm;
-        cm?.dispatch?.({});
+        cm?.dispatch?.({ effects: refreshInlineWidgets.of(null) });
 
         // Reading view
         view.previewMode?.rerender?.(true);
       }
-      workspace.updateOptions?.();
     } catch (e) {
       // Ignore refresh failures; the next render will pick up new settings
     }

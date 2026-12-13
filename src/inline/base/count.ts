@@ -1,6 +1,6 @@
 import { setIcon } from "obsidian";
 import { createMenu } from "./shared";
-import { BaseWidget, DomOptions } from "./types";
+import { BaseWidget, createRoot, DomOptions } from "./types";
 
 export const COUNT_REGEX = /^`!?[+-]?\d+`$/;
 export const COUNT_REGEX_G = /`!?[+-]?\d+`/g;
@@ -36,7 +36,7 @@ export class CountWidgetBase implements BaseWidget {
   private addValue(add: number): boolean {
     if (this.isLocked) return false;
     this.value += add;
-    this.valueEl.innerText = this.value.toString();
+    this.valueEl.textContent = this.value.toString();
     return true;
   }
 
@@ -54,8 +54,8 @@ export class CountWidgetBase implements BaseWidget {
     return `${wrap}${this.disabled ? "!" : ""}${this.value.toString()}${wrap}`;
   }
 
-  generateDOM({ onFocus, onChange }: DomOptions) {
-    this.el = document.createElement("span");
+  generateDOM({ onFocus, onChange, doc }: DomOptions) {
+    this.el = createRoot(doc);
     this.el.classList.add("srt-count");
     this.updateLockClass();
 
@@ -64,7 +64,7 @@ export class CountWidgetBase implements BaseWidget {
     setIcon(this.minusEl, "minus");
 
     this.valueEl = this.el.createEl("span");
-    this.valueEl.innerText = this.value.toString();
+    this.valueEl.textContent = this.value.toString();
 
     this.plusEl = this.el.createEl("button");
     this.plusEl.classList.add("clickable-icon");

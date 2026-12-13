@@ -1,6 +1,6 @@
 import { setIcon } from "obsidian";
 import { createMenu } from "./shared";
-import { BaseWidget, DomOptions } from "./types";
+import { BaseWidget, createRoot, DomOptions } from "./types";
 
 export const COUNT_LIMIT_REGEX = /^`!?[+-]?\d+\/[+-]?\d+`$/;
 export const COUNT_LIMIT_REGEX_G = /`!?[+-]?\d+\/[+-]?\d+`/g;
@@ -45,7 +45,7 @@ export class CountLimitWidgetBase implements BaseWidget {
     if (this.isLocked) return false;
     this.value += add;
     if (this.value > this.max) this.value = this.max;
-    this.valueEl.innerText = `${this.value} / ${this.max}`;
+    this.valueEl.textContent = `${this.value} / ${this.max}`;
     return true;
   }
 
@@ -53,7 +53,7 @@ export class CountLimitWidgetBase implements BaseWidget {
     if (this.isLocked) return false;
     this.value = newValue;
     if (this.value > this.max) this.value = this.max;
-    this.valueEl.innerText = `${this.value} / ${this.max}`;
+    this.valueEl.textContent = `${this.value} / ${this.max}`;
     return true;
   }
 
@@ -61,7 +61,7 @@ export class CountLimitWidgetBase implements BaseWidget {
     if (this.isLocked) return false;
     this.max += add;
     if (this.value > this.max) this.value = this.max;
-    this.valueEl.innerText = `${this.value} / ${this.max}`;
+    this.valueEl.textContent = `${this.value} / ${this.max}`;
     return true;
   }
 
@@ -79,8 +79,8 @@ export class CountLimitWidgetBase implements BaseWidget {
     return `${wrap}${this.disabled ? "!" : ""}${this.prefix}${this.value}/${this.max}${wrap}`;
   }
 
-  generateDOM({ onFocus, onChange }: DomOptions) {
-    this.el = document.createElement("span");
+  generateDOM({ onFocus, onChange, doc }: DomOptions) {
+    this.el = createRoot(doc);
     this.el.classList.add("srt-count");
     this.updateLockClass();
 
@@ -89,7 +89,7 @@ export class CountLimitWidgetBase implements BaseWidget {
     setIcon(this.minusEl, "minus");
 
     this.valueEl = this.el.createEl("span");
-    this.valueEl.innerText = `${this.value} / ${this.max}`;
+    this.valueEl.textContent = `${this.value} / ${this.max}`;
 
     this.plusEl = this.el.createEl("button");
     this.plusEl.classList.add("clickable-icon");

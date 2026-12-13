@@ -1,17 +1,17 @@
-import { SyntaxNode } from "@lezer/common";
 import { EditorView, WidgetType } from "@codemirror/view";
 import { SpaceWidgetBase, SPACE_REGEX } from "../base";
-import { focusOnNode } from "./shared";
+import { focusOnNode, SourceRange } from "./shared";
 
 export { SPACE_REGEX };
 
 export class SpaceWidget extends WidgetType {
   base: SpaceWidgetBase;
-  node: SyntaxNode;
+  /** Plain positions of the inline code; never a syntax node */
+  node: SourceRange;
   originalText: string;
 
   constructor(opts: {
-    originalNode: SyntaxNode;
+    originalNode: SourceRange;
     originalText: string;
     initialWidth: number;
     updateInitialWidth: (width: number) => void;
@@ -34,6 +34,9 @@ export class SpaceWidget extends WidgetType {
       onFocus: () => {
         focusOnNode(view, this.node);
       },
+      doc: view.dom?.ownerDocument,
+      // Measure in CodeMirror's read phase instead of forcing layout
+      schedule: (read, write) => view.requestMeasure({ read, write }),
     });
 
     return this.base.el;
