@@ -1,154 +1,133 @@
-import { MarkdownPostProcessorContext, TFile } from "obsidian";
-import { CountWidget, COUNT_REGEX } from "./count";
-import { CountLimitWidget, COUNT_LIMIT_REGEX } from "./countlimit";
-import { TrackWidget, TRACK_REGEX } from "./track";
-import { ClockWidget, CLOCK_REGEX } from "./clock";
-import { DiceWidget, DICE_REGEX } from "./dice";
-import { SpaceWidget, SPACE_REGEX } from "./space";
-import Plugin from "../../main";
+/**
+ * Reading view: after Obsidian renders a note (or an embed, hover preview,
+ * canvas card or Kanban card), replace our inline code with widgets.
+ */
+
+import { App, MarkdownPostProcessorContext, TFile } from "obsidian";
+import { InlineRpgToolsSettings, isInlineEnabled } from "../../settings";
 import {
-  isInlineEnabled,
-  isInlineKindEnabled,
-  isInlineLocked,
-} from "../../settings";
-import { WidthCache } from "../base";
+  identifyInlineElement,
+  InlineElementType,
+  widgetSettingsFrom,
+} from "../registry";
+import { TabStopWidget, WidthCache } from "../widgets/tab-stop";
+import { ReadingViewWidget } from "./widget";
 
-// Reading view inline elements
-export const soloToolkitPostprocessor = (plugin: Plugin) => {
-  const spaceStore = new WidthCache<string>();
+/** What the post-processor needs from the plugin */
+type PluginHost = {
+  app: App;
+  settings: Partial<InlineRpgToolsSettings>;
+};
 
-  return (element: HTMLElement, ctx: MarkdownPostProcessorContext) => {
+/**
+ * The lines (counted from 0) of the note that a rendered section shows,
+ * or -1 when Obsidian can't tell.
+ *
+ * The Kanban plugin renders each card on its own and marks it with
+ * `data-kanban-source-line-start` and `-end`. The section lines Obsidian
+ * reports for a card count from the card's first line, so add that line.
+ */
+const findSectionLines = (
+  sectionEl: HTMLElement,
+  context: MarkdownPostProcessorContext,
+): { lineStart: number; lineEnd: number } => {
+  const section = context.getSectionInfo(sectionEl);
+
+  const kanbanCard =
+    sectionEl.closest<HTMLElement>("[data-kanban-source-line-start]") ??
+    sectionEl;
+  const kanbanStart = Number(kanbanCard.dataset.kanbanSourceLineStart);
+  const kanbanEnd = Number(kanbanCard.dataset.kanbanSourceLineEnd);
+  const isInKanbanCard =
+    Number.isFinite(kanbanStart) && Number.isFinite(kanbanEnd);
+
+  if (isInKanbanCard) {
+    return {
+      lineStart: kanbanStart + (section?.lineStart ?? 0),
+      lineEnd: kanbanStart + (section?.lineEnd ?? kanbanEnd - kanbanStart),
+    };
+  }
+
+  return {
+    lineStart: section?.lineStart ?? -1,
+    lineEnd: section?.lineEnd ?? -1,
+  };
+};
+
+/** The function to register with `registerMarkdownPostProcessor` */
+export const createReadingViewPostProcessor = (plugin: PluginHost) => {
+  // Measured tab stop widths, so a re-rendered tab stop starts at the right
+  // width
+  const tabStopWidths = new WidthCache<string>();
+
+  return (sectionEl: HTMLElement, context: MarkdownPostProcessorContext) => {
     const settings = plugin.settings;
-    if (!isInlineEnabled(settings)) return;
-    const locked = isInlineLocked(settings);
+    if (!isInlineEnabled(settings)) {
+      return;
+    }
 
-    const nodeList = element.findAll("code");
-    if (!nodeList.length) return;
-    const file = plugin.app.vault.getAbstractFileByPath(ctx.sourcePath);
-    if (!(file instanceof TFile)) return;
-    const section = ctx.getSectionInfo(element);
-    // if (!section) return;
+    const codeElements = sectionEl.findAll("code");
+    if (!codeElements.length) {
+      return;
+    }
 
-    const sourceElement =
-      element.closest<HTMLElement>('[data-kanban-source-line-start]') ?? element;
-    const kanbanLineStart = Number(sourceElement.dataset.kanbanSourceLineStart);
-    const kanbanLineEnd = Number(sourceElement.dataset.kanbanSourceLineEnd);
-    const hasKanbanSourceRange =
-      Number.isFinite(kanbanLineStart) && Number.isFinite(kanbanLineEnd);
-    const lineStart = hasKanbanSourceRange
-      ? kanbanLineStart + (section?.lineStart ?? 0)
-      : (section?.lineStart ?? -1);
-    const lineEnd = hasKanbanSourceRange
-      ? kanbanLineStart + (section?.lineEnd ?? kanbanLineEnd - kanbanLineStart)
-      : (section?.lineEnd ?? -1);
-    const indexMap = {
-      count: 0,
-      countLimit: 0,
-      clock: 0,
-      track: 0,
-      dice: 0,
-      space: 0,
+    const file = plugin.app.vault.getAbstractFileByPath(context.sourcePath);
+    if (!(file instanceof TFile)) {
+      return;
+    }
+
+    const { lineStart, lineEnd } = findSectionLines(sectionEl, context);
+    const widgetSettings = widgetSettingsFrom(settings);
+
+    // How many elements of each type came before, so each widget knows
+    // its place: "the 2nd counter in this section"
+    const countByType = new Map<InlineElementType, number>();
+    const takeNextIndex = (type: InlineElementType): number => {
+      const index = countByType.get(type) ?? 0;
+      countByType.set(type, index + 1);
+      return index;
     };
 
-    for (let i = 0; i < nodeList.length; i++) {
-      const node = nodeList[i];
-      // Code blocks are not inline elements
-      if (node.parentElement?.tagName === "PRE") continue;
-      const mdText = `\`${node.textContent ?? ""}\``;
-
-      // `d20`
-      if (
-        DICE_REGEX.test(mdText) &&
-        isInlineKindEnabled(settings, "dice")
-      ) {
-        const widget = new DiceWidget({
-          app: plugin.app,
-          file,
-          lineStart,
-          lineEnd,
-          index: indexMap.dice++,
-          originalText: mdText,
-          locked,
-        });
-        node.replaceWith(widget.toDOM());
-      } else if (
-        // `3`
-        COUNT_REGEX.test(mdText) &&
-        isInlineKindEnabled(settings, "count")
-      ) {
-        const widget = new CountWidget({
-          app: plugin.app,
-          file,
-          lineStart,
-          lineEnd,
-          index: indexMap.count++,
-          originalText: mdText,
-          locked,
-        });
-        node.replaceWith(widget.toDOM());
-      } else if (
-        // `1/6`
-        COUNT_LIMIT_REGEX.test(mdText) &&
-        isInlineKindEnabled(settings, "count")
-      ) {
-        const widget = new CountLimitWidget({
-          app: plugin.app,
-          file,
-          lineStart,
-          lineEnd,
-          index: indexMap.countLimit++,
-          originalText: mdText,
-          locked,
-        });
-        node.replaceWith(widget.toDOM());
-      } else if (
-        // `boxes:1/10`
-        TRACK_REGEX.test(mdText) &&
-        isInlineKindEnabled(settings, "track")
-      ) {
-        const widget = new TrackWidget({
-          app: plugin.app,
-          file,
-          lineStart,
-          lineEnd,
-          index: indexMap.track++,
-          originalText: mdText,
-          highlight: plugin.settings.inlineProgressHighlight ?? true,
-          locked,
-        });
-        node.replaceWith(widget.toDOM());
-      } else if (
-        // `clock:1/6` / `smclock: 1/6`
-        CLOCK_REGEX.test(mdText) &&
-        isInlineKindEnabled(settings, "clock")
-      ) {
-        const widget = new ClockWidget({
-          app: plugin.app,
-          file,
-          lineStart,
-          lineEnd,
-          index: indexMap.clock++,
-          originalText: mdText,
-          locked,
-        });
-        node.replaceWith(widget.toDOM());
-      } else if (
-        // ` `
-        SPACE_REGEX.test(mdText) &&
-        isInlineKindEnabled(settings, "space")
-      ) {
-        const thisWidgetIndex = `${
-          ctx.sourcePath
-        }.${lineStart}.${lineEnd}.${indexMap.space++}`;
-        const widget = new SpaceWidget({
-          originalText: mdText,
-          initialWidth: spaceStore.get(thisWidgetIndex) || 0,
-          updateInitialWidth: (width: number) => {
-            spaceStore.set(thisWidgetIndex, width);
-          },
-        });
-        node.replaceWith(widget.toDOM());
+    for (const codeEl of codeElements) {
+      // Code blocks are not inline code
+      if (codeEl.parentElement?.tagName === "PRE") {
+        continue;
       }
+
+      const markdown = `\`${codeEl.textContent ?? ""}\``;
+      const definition = identifyInlineElement(markdown, settings);
+
+      if (!definition) {
+        continue;
+      }
+
+      const index = takeNextIndex(definition.type);
+
+      if (definition.type === "tabStop") {
+        const widthKey = `${context.sourcePath}.${lineStart}.${lineEnd}.${index}`;
+        const tabStop = new TabStopWidget({
+          markdown,
+          initialWidth: tabStopWidths.get(widthKey) || 0,
+          updateInitialWidth: (width) => tabStopWidths.set(widthKey, width),
+        });
+
+        tabStop.generateDOM({ measureWhenInserted: true });
+        codeEl.replaceWith(tabStop.el);
+        continue;
+      }
+
+      const widget = new ReadingViewWidget({
+        widget: definition.createWidget(markdown, widgetSettings),
+        app: plugin.app,
+        file,
+        lineStart,
+        lineEnd,
+        index,
+        searchRegex: definition.searchRegex,
+        markdown,
+      });
+
+      codeEl.replaceWith(widget.toDOM());
     }
   };
 };

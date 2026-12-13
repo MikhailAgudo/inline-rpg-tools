@@ -1,0 +1,282 @@
+/**
+ * Progress track: a row of boxes or circles to fill in.
+ *
+ *   `boxes: 2/5`          2 of 5 boxes filled
+ *   `b: 5`                5 empty boxes (the same as `boxes: 0/5`)
+ *   `circles: 1/3`        circles instead of boxes
+ *   `boxes,red,30: 2/5`   red boxes, 30 pixels wide
+ *   `!boxes: 2/5`         locked
+ *
+ * Names: `b`, `box`, `boxes`, `circle` and `circles`. Notes from older
+ * versions may also have a size prefix: `smboxes`, `lgcircles`.
+ *
+ * Clicking a box fills the track up to that box. Clicking the last filled
+ * box empties it again. Right-click for the menu.
+ */
+
+import { setTooltip } from "obsidian";
+import { clamp, createRootElement, stopEvent } from "../../utils";
+import {
+  colorSubmenu,
+  parseStyleParameters,
+  SizeOptions,
+  sizeFromLegacyPrefix,
+  sizeSubmenu,
+  styleParametersToMarkdown,
+  toCssColor,
+} from "./appearance";
+import { InteractiveWidget } from "./interactive-widget";
+import { createMenu, editMenuEntries, MenuEntry, SEPARATOR } from "./menu";
+import {
+  LEGACY_SIZE_PREFIX_SYNTAX,
+  LOCK_MARK_SYNTAX,
+  matchEveryCodeSpan,
+  matchWholeCodeSpan,
+  parseProgressMarkdown,
+  PROGRESS_VALUE_SYNTAX,
+  STYLE_PARAMETERS_SYNTAX,
+} from "./syntax";
+import { DomOptions, WidgetOptions } from "./types";
+
+const TRACK_SYNTAX =
+  LOCK_MARK_SYNTAX +
+  LEGACY_SIZE_PREFIX_SYNTAX +
+  "(?:b|box|boxes|circle|circles)" +
+  STYLE_PARAMETERS_SYNTAX +
+  PROGRESS_VALUE_SYNTAX;
+
+/** Matches inline code that is a progress track: "`boxes: 2/5`" */
+export const TRACK_REGEX = matchWholeCodeSpan(TRACK_SYNTAX);
+
+/** Finds every progress track in a line of markdown */
+export const TRACK_SEARCH_REGEX = matchEveryCodeSpan(TRACK_SYNTAX);
+
+const MIN_BOXES = 1;
+
+/** Longer tracks don't fit on a line and slow the note down */
+const MAX_BOXES = 200;
+
+/** Box sizes in pixels */
+const TRACK_SIZES: SizeOptions = {
+  minimum: 16,
+  default: 22,
+  small: 16,
+  large: 38,
+};
+
+export type TrackShape = "boxes" | "circles";
+
+export type TrackOptions = WidgetOptions & {
+  /** Outline every 5th box, so long tracks are easier to count */
+  markEveryFifth: boolean;
+};
+
+export class TrackWidget extends InteractiveWidget {
+  shape: TrackShape = "boxes";
+
+  /** How many boxes are filled */
+  value = 0;
+
+  /** How many boxes there are */
+  max = 0;
+
+  color = "";
+  size = TRACK_SIZES.default;
+  markEveryFifth: boolean;
+
+  /** One button per box */
+  btnEls: HTMLElement[] = [];
+
+  protected readonly lockedCssClass = "srt-track-disabled";
+
+  constructor(options: TrackOptions) {
+    super(options);
+    this.markEveryFifth = options.markEveryFifth;
+    this.parseMarkdown(options.markdown);
+
+    this.max = clamp(this.max, MIN_BOXES, MAX_BOXES);
+    this.value = clamp(this.value, 0, this.max);
+    this.size = Math.max(this.size, TRACK_SIZES.minimum);
+  }
+
+  private parseMarkdown(markdown: string) {
+    const parts = parseProgressMarkdown(markdown);
+
+    this.lockedInMarkdown = parts.lockedInMarkdown;
+    this.shape = parts.name.startsWith("c") ? "circles" : "boxes";
+    this.value = parts.value;
+    this.max = parts.max;
+
+    // An old size prefix sets the starting size; a size parameter wins
+    const style = parseStyleParameters(
+      parts.styleParameters,
+      sizeFromLegacyPrefix(parts.legacySizePrefix, TRACK_SIZES),
+    );
+    this.color = style.color;
+    this.size = style.size;
+  }
+
+  toMarkdown(wrap = ""): string {
+    const lockMark = this.lockedInMarkdown ? "!" : "";
+    const style = styleParametersToMarkdown(this.color, this.size, TRACK_SIZES);
+
+    return `${wrap}${lockMark}${this.shape}${style}: ${this.value}/${this.max}${wrap}`;
+  }
+
+  /**
+   * Clicking a box fills the track up to and including that box. Clicking
+   * the last filled box empties it, so one click undoes a mistake.
+   * Returns false when the track is locked.
+   */
+  private clickBox(index: number): boolean {
+    const boxNumber = index + 1;
+    const isLastFilledBox = this.value === boxNumber;
+
+    return this.setValue(isLastFilledBox ? index : boxNumber);
+  }
+
+  /** Change how many boxes are filled. Returns false when locked. */
+  private changeValue(amount: number): boolean {
+    return this.setValue(this.value + amount);
+  }
+
+  /** Set how many boxes are filled. Returns false when locked. */
+  private setValue(newValue: number): boolean {
+    if (this.isLocked) {
+      return false;
+    }
+
+    this.value = clamp(newValue, 0, this.max);
+    this.updateBoxes();
+
+    return true;
+  }
+
+  /** Fill the first `value` boxes and empty the rest */
+  private updateBoxes() {
+    // A custom color replaces the theme's color for filled boxes
+    const fillColor = this.color ? toCssColor(this.color) : "";
+
+    this.btnEls.forEach((boxEl, index) => {
+      const isFilled = index < this.value;
+
+      boxEl.classList.toggle("active", isFilled);
+      boxEl.style.borderColor = isFilled ? fillColor : "";
+      boxEl.style.backgroundColor = isFilled ? fillColor : "";
+    });
+  }
+
+  generateDOM({ onFocus, onChange, doc }: DomOptions) {
+    this.el = createRootElement(doc);
+    this.el.classList.add("srt-track");
+    this.el.classList.toggle("srt-track-highlight", this.markEveryFifth);
+    this.updateLockedClass();
+
+    this.btnEls = [];
+
+    for (let index = 0; index < this.max; index++) {
+      const boxEl = this.el.createEl("button");
+      boxEl.classList.add(
+        "clickable-icon",
+        "srt-track-btn",
+        `srt-track-${this.shape}`,
+      );
+      boxEl.style.width = `${this.size}px`;
+      boxEl.style.height = `${this.size}px`;
+
+      // Hovering a box shows its number
+      setTooltip(boxEl, (index + 1).toString(), { delay: 0 });
+
+      boxEl.onclick = (event) => {
+        stopEvent(event);
+
+        if (this.clickBox(index)) {
+          onChange?.(event);
+        }
+      };
+
+      this.btnEls.push(boxEl);
+    }
+
+    this.updateBoxes();
+
+    this.el.oncontextmenu = (event) => {
+      stopEvent(event);
+      this.showMenu(event, { onChange, onFocus });
+    };
+  }
+
+  private showMenu(event: MouseEvent, { onChange, onFocus }: DomOptions) {
+    createMenu([
+      {
+        title: "Advance",
+        disabled: this.isLocked,
+        onClick: (event) => {
+          if (this.changeValue(1)) {
+            onChange?.(event);
+          }
+        },
+      },
+      {
+        title: "Subtract",
+        disabled: this.isLocked,
+        onClick: (event) => {
+          if (this.changeValue(-1)) {
+            onChange?.(event);
+          }
+        },
+      },
+      SEPARATOR,
+      {
+        title: "Fill",
+        disabled: this.isLocked,
+        onClick: (event) => {
+          if (this.setValue(this.max)) {
+            onChange?.(event);
+          }
+        },
+      },
+      {
+        title: "Reset",
+        disabled: this.isLocked,
+        onClick: (event) => {
+          if (this.setValue(0)) {
+            onChange?.(event);
+          }
+        },
+      },
+      SEPARATOR,
+      { title: "Color", submenu: colorSubmenu(this, onChange) },
+      { title: "Size", submenu: sizeSubmenu(this, TRACK_SIZES, onChange) },
+      { title: "Shape", submenu: this.shapeSubmenu(onChange) },
+      SEPARATOR,
+      this.lockMenuOption(onChange),
+      ...editMenuEntries(onFocus),
+    ]).showAtMouseEvent(event);
+  }
+
+  /** The "Shape" submenu: Box or Circle */
+  private shapeSubmenu(onChange?: (event: MouseEvent) => void): MenuEntry[] {
+    const setShape = (shape: TrackShape, event: MouseEvent) => {
+      this.shape = shape;
+
+      // Every box has to be drawn again in the new shape
+      this.needsRedraw = true;
+
+      onChange?.(event);
+    };
+
+    return [
+      {
+        title: "Box",
+        checked: this.shape === "boxes",
+        onClick: (event) => setShape("boxes", event),
+      },
+      {
+        title: "Circle",
+        checked: this.shape === "circles",
+        onClick: (event) => setShape("circles", event),
+      },
+    ];
+  }
+}

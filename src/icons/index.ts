@@ -1,3 +1,11 @@
+/**
+ * Dice icons: d4, d6, d8, d10, d12, d20, d100 and Fudge dice.
+ *
+ * They are registered with Obsidian when the plugin loads, so they can be
+ * used by name (e.g. `setIcon(el, "srt-d20")`). Nothing in the plugin uses
+ * them at the moment.
+ */
+
 import { addIcon, removeIcon } from "obsidian";
 
 const icons = {
@@ -19,6 +27,7 @@ const icons = {
     '<path d="M 87.5 20.834 L 87.5 79.165 C 87.5 83.791 83.791 87.5 79.165 87.5 L 20.834 87.5 C 16.25 87.5 12.5 83.791 12.5 79.165 L 12.5 20.834 C 12.5 16.25 16.25 12.5 20.834 12.5 L 79.165 12.5 C 83.791 12.5 87.5 16.25 87.5 20.834 Z M 46.428 64.213 L 46.428 51.741 L 58.678 51.741 L 58.678 46.775 L 46.428 46.775 L 46.428 39.828 L 60.622 39.828 L 60.622 34.863 L 40.5 34.863 L 40.5 64.213 L 46.428 64.213 Z" fill="currentColor"/>',
 };
 
+/** Make the icons available to Obsidian */
 export const registerIcons = () => {
   let icon: keyof typeof icons;
   for (icon in icons) {
@@ -26,6 +35,7 @@ export const registerIcons = () => {
   }
 };
 
+/** Remove the icons again when the plugin unloads */
 export const unregisterIcons = () => {
   let icon: keyof typeof icons;
   for (icon in icons) {

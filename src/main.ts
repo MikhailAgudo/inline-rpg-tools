@@ -1,26 +1,53 @@
-import { MarkdownView, Plugin } from "obsidian";
+/**
+ * Inline RPG Tools: dice, counters, progress tracks, clocks and tab stops,
+ * written as inline code in your notes.
+ *
+ * A map of the code:
+ *
+ *   main.ts                    The plugin: loads the settings and registers
+ *                              everything with Obsidian.
+ *   settings/                  The settings, their defaults, the settings tab.
+ *   inline/registry.ts         The list of inline element types. Start here.
+ *   inline/widgets/            One class per element type: reads its
+ *                              markdown, draws it, and writes changes back.
+ *   inline/live/               Live Preview (editing): CodeMirror widgets.
+ *   inline/read/               Reading view: replaces rendered inline code.
+ *   utils/dice-formula.ts      Dice formula syntax and rolling.
+ *   utils/replace-in-file.ts   Saves a change from Reading view to the file.
+ *   icons/                     Dice icons.
+ *   styles/                    The widgets' styles.
+ */
+
 import { EditorView } from "@codemirror/view";
+import { MarkdownView, Plugin } from "obsidian";
 import { registerIcons, unregisterIcons } from "./icons";
 import {
-  SoloToolkitSettingTab,
-  SoloToolkitSettings,
+  createLivePreviewExtension,
+  refreshInlineWidgets,
+} from "./inline/live";
+import { createReadingViewPostProcessor } from "./inline/read";
+import {
   DEFAULT_SETTINGS,
+  InlineRpgToolsSettings,
+  InlineRpgToolsSettingTab,
+  upgradeSavedSettings,
 } from "./settings";
-import { refreshInlineWidgets, soloToolkitExtension } from "./inline/live";
-import { soloToolkitPostprocessor } from "./inline/read";
 
-export default class SoloToolkitPlugin extends Plugin {
-  settings: SoloToolkitSettings;
+export default class InlineRpgToolsPlugin extends Plugin {
+  settings: InlineRpgToolsSettings;
 
   async onload() {
     await this.loadSettings();
 
     registerIcons();
 
-    this.registerMarkdownPostProcessor(soloToolkitPostprocessor(this));
-    this.registerEditorExtension(soloToolkitExtension(this));
+    // Reading view
+    this.registerMarkdownPostProcessor(createReadingViewPostProcessor(this));
 
-    this.addSettingTab(new SoloToolkitSettingTab(this.app, this));
+    // Live Preview
+    this.registerEditorExtension(createLivePreviewExtension(this));
+
+    this.addSettingTab(new InlineRpgToolsSettingTab(this.app, this));
   }
 
   onunload() {
@@ -28,12 +55,13 @@ export default class SoloToolkitPlugin extends Plugin {
   }
 
   async loadSettings() {
-    this.settings = Object.assign({}, DEFAULT_SETTINGS, await this.loadData());
-  }
+    const savedSettings = await this.loadData();
 
-  async saveSetting(setting: Partial<SoloToolkitSettings>) {
-    Object.assign(this.settings, setting);
-    return this.saveSettings();
+    this.settings = Object.assign(
+      {},
+      DEFAULT_SETTINGS,
+      upgradeSavedSettings(savedSettings),
+    );
   }
 
   async saveSettings() {
@@ -42,28 +70,33 @@ export default class SoloToolkitPlugin extends Plugin {
   }
 
   /**
-   * Re-render inline elements in every open note so that setting changes
-   * apply immediately in both Live Preview and Reading view.
+   * Draw the inline elements of every open note again, so a settings change
+   * shows right away in both Live Preview and Reading view.
    */
   refreshViews() {
     const workspace = this.app?.workspace;
-    if (!workspace) return;
+    if (!workspace) {
+      return;
+    }
 
     try {
       const leaves = workspace.getLeavesOfType?.("markdown") ?? [];
+
       for (const leaf of leaves) {
         const view = leaf.view;
-        if (!(view instanceof MarkdownView)) continue;
+        if (!(view instanceof MarkdownView)) {
+          continue;
+        }
 
-        // Live Preview: tell the view plugin to re-read the settings
-        const cm = (view.editor as unknown as { cm?: EditorView })?.cm;
-        cm?.dispatch?.({ effects: refreshInlineWidgets.of(null) });
+        // Live Preview: tell the view plugin to read the settings again
+        const editorView = (view.editor as unknown as { cm?: EditorView })?.cm;
+        editorView?.dispatch?.({ effects: refreshInlineWidgets.of(null) });
 
-        // Reading view
+        // Reading view: render the note again
         view.previewMode?.rerender?.(true);
       }
-    } catch (e) {
-      // Ignore refresh failures; the next render will pick up new settings
+    } catch (_error) {
+      // Not worth failing over: the next render picks up the new settings
     }
   }
 }

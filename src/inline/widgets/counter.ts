@@ -1,0 +1,133 @@
+/**
+ * Counter: a number with − and + buttons.
+ *
+ *   `3`     a counter at 3
+ *   `-2`    counters can go below zero
+ *   `!3`    a locked counter
+ *
+ * Click − or + to change the number by 1. Shift-click or right-click them to
+ * change it by 10. Click the number to edit the markdown, right-click it for
+ * the menu.
+ */
+
+import { setIcon } from "obsidian";
+import { createRootElement, stopEvent } from "../../utils";
+import { InteractiveWidget } from "./interactive-widget";
+import { createMenu, editMenuEntries } from "./menu";
+import {
+  codeContent,
+  matchEveryCodeSpan,
+  matchWholeCodeSpan,
+  splitLockMark,
+} from "./syntax";
+import { DomOptions, WidgetOptions } from "./types";
+
+const COUNTER_SYNTAX = "!?[+-]?\\d+";
+
+/** Matches inline code that is a counter: "`3`" */
+export const COUNTER_REGEX = matchWholeCodeSpan(COUNTER_SYNTAX);
+
+/** Finds every counter in a line of markdown */
+export const COUNTER_SEARCH_REGEX = matchEveryCodeSpan(COUNTER_SYNTAX);
+
+/** How much Shift-click and right-click change the number by */
+const BIG_STEP = 10;
+
+export class CounterWidget extends InteractiveWidget {
+  value = 0;
+
+  minusEl: HTMLElement;
+  valueEl: HTMLElement;
+  plusEl: HTMLElement;
+
+  protected readonly lockedCssClass = "srt-count-disabled";
+
+  constructor(options: WidgetOptions) {
+    super(options);
+    this.parseMarkdown(options.markdown);
+  }
+
+  private parseMarkdown(markdown: string) {
+    const { lockedInMarkdown, rest } = splitLockMark(
+      codeContent(markdown).trim(),
+    );
+
+    this.lockedInMarkdown = lockedInMarkdown;
+    this.value = parseInt(rest) || 0;
+  }
+
+  toMarkdown(wrap = ""): string {
+    const lockMark = this.lockedInMarkdown ? "!" : "";
+
+    return `${wrap}${lockMark}${this.value}${wrap}`;
+  }
+
+  /** Change the number by `amount`. Returns false when the counter is locked. */
+  private changeValue(amount: number): boolean {
+    if (this.isLocked) {
+      return false;
+    }
+
+    this.value += amount;
+    this.valueEl.textContent = this.value.toString();
+
+    return true;
+  }
+
+  generateDOM({ onFocus, onChange, doc }: DomOptions) {
+    this.el = createRootElement(doc);
+    this.el.classList.add("srt-count");
+    this.updateLockedClass();
+
+    // [−] 3 [+]
+    this.minusEl = this.el.createEl("button");
+    this.minusEl.classList.add("clickable-icon");
+    setIcon(this.minusEl, "minus");
+
+    this.valueEl = this.el.createEl("span");
+    this.valueEl.textContent = this.value.toString();
+
+    this.plusEl = this.el.createEl("button");
+    this.plusEl.classList.add("clickable-icon");
+    setIcon(this.plusEl, "plus");
+
+    const changeAndSave = (amount: number, event: MouseEvent) => {
+      if (this.changeValue(amount)) {
+        onChange?.(event);
+      }
+    };
+
+    // The number: click to edit the markdown, right-click for the menu
+    this.valueEl.onclick = () => {
+      onFocus?.();
+    };
+    this.valueEl.oncontextmenu = (event) => {
+      stopEvent(event);
+
+      createMenu([
+        this.lockMenuOption(onChange),
+        ...editMenuEntries(onFocus),
+      ]).showAtMouseEvent(event);
+    };
+
+    // −: click for -1 (Shift-click for -10), right-click for -10
+    this.minusEl.onclick = (event) => {
+      stopEvent(event);
+      changeAndSave(event.shiftKey ? -BIG_STEP : -1, event);
+    };
+    this.minusEl.oncontextmenu = (event) => {
+      stopEvent(event);
+      changeAndSave(-BIG_STEP, event);
+    };
+
+    // +: click for +1 (Shift-click for +10), right-click for +10
+    this.plusEl.onclick = (event) => {
+      stopEvent(event);
+      changeAndSave(event.shiftKey ? BIG_STEP : 1, event);
+    };
+    this.plusEl.oncontextmenu = (event) => {
+      stopEvent(event);
+      changeAndSave(BIG_STEP, event);
+    };
+  }
+}
