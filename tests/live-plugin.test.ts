@@ -198,6 +198,7 @@ describe("live preview plugin", () => {
       ({ widget }) => widget as any,
     );
     expect(initialSpacers).toHaveLength(2);
+    initialSpacers[0].base.width = 84;
     initialSpacers[0].base.updateInitialWidth(84);
 
     view.dispatch({

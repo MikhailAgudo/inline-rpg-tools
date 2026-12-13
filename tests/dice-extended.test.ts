@@ -34,7 +34,7 @@ import {
   TRACK_REGEX_G,
   TrackWidgetBase,
 } from "../src/inline/base";
-import { soloToolkitExtension } from "../src/inline/live";
+import { refreshInlineWidgets, soloToolkitExtension } from "../src/inline/live";
 import { DiceWidget } from "../src/inline/live/dice";
 import { soloToolkitPostprocessor } from "../src/inline/read";
 import { DEFAULT_SETTINGS, SoloToolkitSettingTab } from "../src/settings";
@@ -1154,7 +1154,10 @@ describe("expanded settings and live/reading view integration", () => {
     expect(unlockedDoms[4].classList.contains("srt-clock-disabled")).toBe(false);
 
     settings.inlineLocked = true;
-    view.dispatch({ selection: EditorSelection.single(doc.length - 1) });
+    view.dispatch({
+      selection: EditorSelection.single(doc.length - 1),
+      effects: refreshInlineWidgets.of(null),
+    });
 
     const lockedEntries = decorationEntries(plugin);
     expect(lockedEntries).toHaveLength(6);
@@ -1182,17 +1185,26 @@ describe("expanded settings and live/reading view integration", () => {
     expect(view.state.doc.toString()).toBe(docBeforeClicks);
 
     settings.inlineDice = false;
-    view.dispatch({ selection: EditorSelection.single(doc.length) });
+    view.dispatch({
+      selection: EditorSelection.single(doc.length),
+      effects: refreshInlineWidgets.of(null),
+    });
     expect(decorationEntries(plugin)).toHaveLength(5);
 
     settings.inlineCount = false;
-    view.dispatch({ selection: EditorSelection.single(doc.length - 1) });
+    view.dispatch({
+      selection: EditorSelection.single(doc.length - 1),
+      effects: refreshInlineWidgets.of(null),
+    });
     expect(decorationEntries(plugin)).toHaveLength(3);
 
     settings.inlineTrack = false;
     settings.inlineClock = false;
     settings.inlineSpace = false;
-    view.dispatch({ selection: EditorSelection.single(doc.length) });
+    view.dispatch({
+      selection: EditorSelection.single(doc.length),
+      effects: refreshInlineWidgets.of(null),
+    });
     expect(decorationEntries(plugin)).toHaveLength(0);
 
     settings.inlineDice = true;
@@ -1201,7 +1213,10 @@ describe("expanded settings and live/reading view integration", () => {
     settings.inlineClock = true;
     settings.inlineSpace = true;
     settings.inlineLocked = false;
-    view.dispatch({ selection: EditorSelection.single(doc.length - 1) });
+    view.dispatch({
+      selection: EditorSelection.single(doc.length - 1),
+      effects: refreshInlineWidgets.of(null),
+    });
     const restoredEntries = decorationEntries(plugin);
     expect(restoredEntries).toHaveLength(6);
     expect(

@@ -7,7 +7,7 @@ vi.mock("@codemirror/language", async () => {
   return { ...actual, syntaxTree: syntaxTreeMock };
 });
 import { editorLivePreviewField, TFile } from "obsidian";
-import { soloToolkitExtension } from "../src/inline/live";
+import { refreshInlineWidgets, soloToolkitExtension } from "../src/inline/live";
 import { soloToolkitPostprocessor } from "../src/inline/read";
 import { CountWidgetBase, CountLimitWidgetBase, TrackWidgetBase, ClockWidgetBase, COUNT_REGEX, COUNT_LIMIT_REGEX, TRACK_REGEX, CLOCK_REGEX, DICE_REGEX } from "../src/inline/base";
 import { SoloToolkitSettingTab } from "../src/settings";
@@ -99,9 +99,9 @@ describe("inline element settings", () => {
     const p: any = view.plugin(ext);
     const count = () => { let n = 0; p.decorations.between(0, 1e9, () => { n++; }); return n; };
     expect(count()).toBe(3);
-    settings.inlineDice = false; view.dispatch({});
+    settings.inlineDice = false; view.dispatch({ effects: refreshInlineWidgets.of(null) });
     expect(count()).toBe(2);
-    settings.inlineLocked = true; view.dispatch({});
+    settings.inlineLocked = true; view.dispatch({ effects: refreshInlineWidgets.of(null) });
     const ws: any[] = []; p.decorations.between(0, 1e9, (_f: any, _t: any, v: any) => { ws.push(v.spec.widget); });
     expect(ws.every((w) => w.locked)).toBe(true);
     view.destroy();
