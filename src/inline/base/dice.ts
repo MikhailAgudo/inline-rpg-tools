@@ -8,7 +8,6 @@ import {
   identity,
   parseDiceFormula,
   rollDiceFormula,
-  rollIntervals,
 } from "src/utils";
 import { createMenu, KNOWN_COLORS } from "./shared";
 import { BaseWidget, DomOptions } from "./types";
@@ -30,6 +29,8 @@ const SIZE_DEFAULT = 32;
 const SIZE_SMALL = 26;
 const SIZE_LARGE = 44;
 const MAX_REROLL_ATTEMPTS = 10;
+/** Delays (ms) between the frames of the rolling animation */
+const ROLL_INTERVALS = [30, 60, 60, 90, 90, 120, 160];
 
 const parseResultValue = (text: string): number | string => {
   const trimmed = text.trim();
@@ -553,11 +554,11 @@ export class DiceWidgetBase implements BaseWidget {
     let rolling = false;
     const reroll = (event: MouseEvent, frame: number) => {
       const next = frame + 1;
-      const isFinal = rollIntervals[next] === undefined;
+      const isFinal = ROLL_INTERVALS[next] === undefined;
       this.roll(isFinal);
 
       if (!isFinal) {
-        setTimeout(() => reroll(event, next), rollIntervals[next] * 0.5);
+        setTimeout(() => reroll(event, next), ROLL_INTERVALS[next] * 0.5);
       } else {
         rolling = false;
         onChange?.(event);
@@ -566,7 +567,7 @@ export class DiceWidgetBase implements BaseWidget {
     const startRoll = (event: MouseEvent) => {
       if (this.isLocked || rolling) return;
       rolling = true;
-      setTimeout(() => reroll(event, 0), rollIntervals[0]);
+      setTimeout(() => reroll(event, 0), ROLL_INTERVALS[0]);
     };
     this.valueEl.onclick = (event) => {
       event.preventDefault();
