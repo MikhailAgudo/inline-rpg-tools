@@ -96,11 +96,11 @@ describe("dice modifiers", () => {
 });
 
 describe("versus comparisons", () => {
-  it("shows Pass or Fail alone for a single die", () => {
+  it("saves Pass or Fail alone for a single die, and shows a symbol", () => {
     faces([15], 20);
     const dice = rollOnce("`d20>10`");
     expect(dice.toMarkdown("`")).toBe("`d20>10: Pass`");
-    expect(dice.valueEl.innerText).toBe("Pass");
+    expect(dice.valueEl.innerText).toBe("✓");
     faces([3], 6);
     expect(rollOnce("`d6 <= -3`").toMarkdown("`")).toBe("`d6 <= -3: Fail`");
   });

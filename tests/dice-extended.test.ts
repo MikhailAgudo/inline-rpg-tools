@@ -333,14 +333,14 @@ describe("extended dice parsing, string output, and blank defaults", () => {
       markdown: "`1d20>=15: Pass`",
     });
     versusSingle.generateDOM({});
-    expect(versusSingle.valueEl.innerText).toBe("Pass");
+    expect(versusSingle.valueEl.innerText).toBe("✓");
     expect(versusSingle.toMarkdown("`")).toMatch(/^`1?d20 ?>= ?15: Pass`$/);
 
     const versusMulti = new DiceWidget({
       markdown: "`4d6kh3 >= 12: 6, 5, 4 (Pass)`",
     });
     versusMulti.generateDOM({});
-    expect(versusMulti.valueEl.innerText).toBe("Pass");
+    expect(versusMulti.valueEl.innerText).toBe("✓");
     expect(versusMulti.toMarkdown("`")).toMatch(
       /^`4d6kh3 ?>= ?12: 6, 5, 4 \(Pass\)`$/,
     );
@@ -597,6 +597,9 @@ describe("success pool dice rolling", () => {
 });
 
 describe("versus output and compound multi-term formulas", () => {
+  // The die shows a symbol; the markdown keeps the word
+  const SYMBOL_ON_DIE: Record<string, string> = { Pass: "✓", Fail: "✗" };
+
   it.each([
     ["`1d20>10: Fail`", 11, "Pass"],
     ["`1d20>10: Pass`", 10, "Fail"],
@@ -615,7 +618,7 @@ describe("versus output and compound multi-term formulas", () => {
         rollValue(finalFace, 20),
       ]);
 
-      expect(dice.valueEl.innerText).toBe(expected);
+      expect(dice.valueEl.innerText).toBe(SYMBOL_ON_DIE[expected]);
       expect(dice.toMarkdown("`")).toMatch(new RegExp(`: ${expected}\`$`));
       expect(dice.toMarkdown("`")).not.toContain(`(${expected})`);
       expect(onChange).toHaveBeenCalledTimes(1);
@@ -627,14 +630,14 @@ describe("versus output and compound multi-term formulas", () => {
       rollValue(5, 20),
       rollValue(12, 20),
     ]);
-    expect(guaranteed.dice.valueEl.innerText).toBe("Pass");
+    expect(guaranteed.dice.valueEl.innerText).toBe("✓");
     expect(guaranteed.onChange).toHaveBeenCalledTimes(1);
 
     const impossible = await rollWidget("`1d6>10: Fail`", [
       rollValue(2, 6),
       rollValue(5, 6),
     ]);
-    expect(impossible.dice.valueEl.innerText).toBe("Fail");
+    expect(impossible.dice.valueEl.innerText).toBe("✗");
     expect(impossible.onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -647,7 +650,7 @@ describe("versus output and compound multi-term formulas", () => {
       ...warmupKh,
       ...[2, 6, 4, 5].map((face) => rollValue(face, 6)),
     ]);
-    expect(khVersus.valueEl.innerText).toBe("Pass");
+    expect(khVersus.valueEl.innerText).toBe("✓");
     expect(khVersus.toMarkdown("`")).toMatch(
       /^`4d6kh3 ?> ?12: [456], [456], [456] \(Pass\)`$/,
     );
@@ -660,7 +663,7 @@ describe("versus output and compound multi-term formulas", () => {
       "`3d6sa3>=2: 0, 0, 0 (Fail)`",
       [...warmupSa, ...[4, 3, 6].map((face) => rollValue(face, 6))],
     );
-    expect(saVersus.valueEl.innerText).toBe("Pass");
+    expect(saVersus.valueEl.innerText).toBe("✓");
     expect(saVersus.toMarkdown("`")).toMatch(
       /^`3d6sa3 ?>= ?2: 1, 0, 1 \(Pass\)`$/,
     );
@@ -673,7 +676,7 @@ describe("versus output and compound multi-term formulas", () => {
       rollValue(4, 6),
     ]);
 
-    expect(dice.valueEl.innerText).toBe("Pass");
+    expect(dice.valueEl.innerText).toBe("✓");
     expect(dice.toMarkdown("`")).toMatch(
       /^`1?d6 ?- ?10 ?>= ?-7: 4, -10 \(Pass\)`$/,
     );
@@ -763,7 +766,7 @@ describe("versus output and compound multi-term formulas", () => {
       rollValue(2, 4),
     ]);
 
-    expect(dice.valueEl.innerText).toBe("Pass");
+    expect(dice.valueEl.innerText).toBe("✓");
     const text = dice.toMarkdown("`");
     expect(text).toMatch(
       /^`4d6kh3 ?\+ ?1?d4! ?- ?2 ?>= ?19: [456], [456], [456], 4, 2, -2 \(Pass\)`$/,

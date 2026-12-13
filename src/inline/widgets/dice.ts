@@ -4,7 +4,8 @@
  *   `d20`                  a d20 that hasn't been rolled yet
  *   `d20: 14`              a d20 that rolled 14
  *   `2d6+3: 4, 2, 3 (9)`   every die and modifier, then the total
- *   `d20 >= 15: Pass`      a check against a target number
+ *   `d20 >= 15: Pass`      a check against a target number; the die
+ *                          shows ✓ for Pass and ✗ for Fail
  *   `4dF`                  Fudge dice: each rolls -1, 0 or +1
  *   `d20,red,40,show`      red, 40 pixels, with the formula next to it
  *   `!d20: 14`             locked
@@ -22,10 +23,12 @@ import {
   createRootElement,
   DiceFormula,
   DiceTerm,
+  FAIL,
   formatDiceResult,
   FormulaTerm,
   FORMULA_SYNTAX,
   parseDiceFormula,
+  PASS,
   rollDiceFormula,
   stopEvent,
 } from "../../utils";
@@ -49,7 +52,7 @@ import {
   splitStyleParameters,
   STYLE_PARAMETERS_SYNTAX,
 } from "./syntax";
-import { DomOptions, WidgetOptions } from "./types";
+import { ClickOrKeyEvent, DomOptions, WidgetOptions } from "./types";
 
 // ---------------------------------------------------------------------------
 // Syntax
@@ -110,6 +113,14 @@ const ROLL_ANIMATION_DELAYS = [30, 30, 30, 45, 45, 60, 80];
  * (so the die visibly changes), but at most this many times per frame.
  */
 const MAX_ROLLS_PER_FRAME = 10;
+
+/**
+ * A check against a target number (`d20 >= 15`) shows one of these symbols
+ * on the die, because the words Pass and Fail don't fit inside it. The note
+ * itself still says "Pass" or "Fail", so it stays readable as plain text.
+ */
+const PASS_SYMBOL = "✓"; // U+2713 CHECK MARK
+const FAIL_SYMBOL = "✗"; // U+2717 BALLOT X
 
 /** Used when the formula can't be read, so the die still rolls like a d20 */
 const FALLBACK_FORMULA: DiceFormula = {
@@ -313,7 +324,10 @@ export class DiceWidget extends InteractiveWidget {
 
   // The latest roll:
 
-  /** The shown result: a number, "Pass" or "Fail", or "" before the first roll */
+  /**
+   * The latest result: a number, "Pass" or "Fail", or "" before the first
+   * roll. The die shows Pass and Fail as ✓ and ✗.
+   */
   value: number | string = "";
 
   /** The numeric total */
@@ -330,8 +344,9 @@ export class DiceWidget extends InteractiveWidget {
   /** Show the formula in front of the die: "2d6+3 = [9]" */
   showFormula = false;
 
-  svgEl: SVGElement;
-  valueEl: HTMLElement;
+  // Created by `generateDOM`, which always runs before these are used
+  svgEl!: SVGElement;
+  valueEl!: HTMLElement;
 
   protected readonly lockedCssClass = "srt-dice-disabled";
 
@@ -453,8 +468,8 @@ export class DiceWidget extends InteractiveWidget {
    * its own, and ignores clicks until its final result is saved.
    */
   private startRolling(
-    event: MouseEvent,
-    onChange?: (event: MouseEvent) => void,
+    event: ClickOrKeyEvent,
+    onChange?: (event: ClickOrKeyEvent) => void,
   ) {
     if (this.isLocked || this.isRolling) {
       return;
@@ -485,6 +500,15 @@ export class DiceWidget extends InteractiveWidget {
 
   /** The text shown on the die for the current result */
   private resultLabel(): string {
+    // A check against a target number shows a symbol instead of a word
+    if (this.value === PASS) {
+      return PASS_SYMBOL;
+    }
+
+    if (this.value === FAIL) {
+      return FAIL_SYMBOL;
+    }
+
     if (this.dieType !== "fudge" || typeof this.value !== "number") {
       return this.value.toString();
     }
@@ -507,11 +531,23 @@ export class DiceWidget extends InteractiveWidget {
     this.valueEl.classList.toggle("srt-dice-fudge-single", isSingleFudgeSign);
     this.valueEl.classList.toggle("srt-dice-blank", this.value === "");
 
-    // With more than one die, the tooltip lists them all
-    const tooltip =
-      this.rolls.length > 1
-        ? formatDiceResult(this.rolls, this.value)
-        : this.formulaText;
+    // Classes for the check mark and the cross, so a CSS snippet can color
+    // them, for example green and red
+    const isPass = this.value === PASS;
+    const isFail = this.value === FAIL;
+    this.valueEl.classList.toggle("srt-dice-pass", isPass);
+    this.valueEl.classList.toggle("srt-dice-fail", isFail);
+
+    // The tooltip shows the formula. With more than one die it lists every
+    // roll instead, and a check spells out the word behind the symbol.
+    let tooltip = this.formulaText;
+
+    if (this.rolls.length > 1) {
+      tooltip = formatDiceResult(this.rolls, this.value);
+    } else if (isPass || isFail) {
+      tooltip = `${this.formulaText}: ${this.value}`;
+    }
+
     setTooltip(this.el, tooltip, { delay: 0 });
   }
 
