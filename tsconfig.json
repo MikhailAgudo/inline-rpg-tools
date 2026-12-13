@@ -1,22 +1,33 @@
 {
+  // TypeScript only type-checks this project (`tsc --noEmit`).
+  // The plugin itself is compiled and bundled by esbuild (esbuild.config.mjs),
+  // and the tests are compiled by Vitest. Both read the settings below.
   "compilerOptions": {
-    "baseUrl": ".",
     "inlineSourceMap": true,
     "inlineSources": true,
+
+    // Obsidian runs on a recent Electron, so modern JavaScript is safe to use.
+    // These match the versions used by Obsidian's sample plugin.
+    "target": "ES2021",
+    "lib": ["DOM", "ES2021"],
+
+    // esbuild bundles the imports, so resolve them the way a bundler does
     "module": "ESNext",
-    "target": "ES6",
+    "moduleResolution": "bundler",
+
+    // Turns on every strict check. For example, `null` and `undefined` must
+    // be handled explicitly, and class fields must get a value in the
+    // constructor (or be marked with `!` when another method sets them).
+    "strict": true,
+
+    // Class fields follow the JavaScript standard: a field is created on the
+    // object when the constructor runs, even if it has no initial value.
+    // Set explicitly so the tests and the bundled plugin behave the same.
+    "useDefineForClassFields": true,
+
     "allowJs": true,
-    "noImplicitAny": true,
-    "moduleResolution": "node",
     "importHelpers": true,
-    "isolatedModules": true,
-    "strictNullChecks": true,
-    "lib": [
-      "DOM",
-      "ES5",
-      "ES6",
-      "ES7"
-    ]
+    "isolatedModules": true
   },
   "include": ["src/**/*"],
   "exclude": ["node_modules"]

@@ -9,6 +9,7 @@
  */
 
 import { Menu, MenuItem } from "obsidian";
+import { ClickOrKeyEvent } from "./types";
 
 /** One clickable menu item, optionally with a submenu */
 export type MenuOption = {
@@ -20,7 +21,7 @@ export type MenuOption = {
   /** Grey the item out */
   disabled?: boolean;
 
-  onClick?: (event: MouseEvent) => void;
+  onClick?: (event: ClickOrKeyEvent) => void;
 
   submenu?: MenuEntry[];
 };

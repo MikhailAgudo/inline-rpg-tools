@@ -36,7 +36,7 @@ import {
   PROGRESS_VALUE_SYNTAX,
   STYLE_PARAMETERS_SYNTAX,
 } from "./syntax";
-import { DomOptions, WidgetOptions } from "./types";
+import { ClickOrKeyEvent, DomOptions, WidgetOptions } from "./types";
 
 const TRACK_SYNTAX =
   LOCK_MARK_SYNTAX +
@@ -256,8 +256,10 @@ export class TrackWidget extends InteractiveWidget {
   }
 
   /** The "Shape" submenu: Box or Circle */
-  private shapeSubmenu(onChange?: (event: MouseEvent) => void): MenuEntry[] {
-    const setShape = (shape: TrackShape, event: MouseEvent) => {
+  private shapeSubmenu(
+    onChange?: (event: ClickOrKeyEvent) => void,
+  ): MenuEntry[] {
+    const setShape = (shape: TrackShape, event: ClickOrKeyEvent) => {
       this.shape = shape;
 
       // Every box has to be drawn again in the new shape

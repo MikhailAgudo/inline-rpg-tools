@@ -20,7 +20,7 @@ import {
   matchWholeCodeSpan,
   splitLockMark,
 } from "./syntax";
-import { DomOptions, WidgetOptions } from "./types";
+import { ClickOrKeyEvent, DomOptions, WidgetOptions } from "./types";
 
 const LIMITED_COUNTER_SYNTAX = "!?[+-]?\\d+\\/[+-]?\\d+";
 
@@ -49,9 +49,10 @@ export class LimitedCounterWidget extends InteractiveWidget {
    */
   conversionPrefix = "";
 
-  minusEl: HTMLElement;
-  valueEl: HTMLElement;
-  plusEl: HTMLElement;
+  // Created by `generateDOM`, which always runs before these are used
+  minusEl!: HTMLElement;
+  valueEl!: HTMLElement;
+  plusEl!: HTMLElement;
 
   protected readonly lockedCssClass = "srt-count-disabled";
 
@@ -132,7 +133,7 @@ export class LimitedCounterWidget extends InteractiveWidget {
     this.plusEl.classList.add("clickable-icon");
     setIcon(this.plusEl, "plus");
 
-    const saveIfChanged = (changed: boolean, event: MouseEvent) => {
+    const saveIfChanged = (changed: boolean, event: ClickOrKeyEvent) => {
       if (changed) {
         onChange?.(event);
       }
@@ -193,7 +194,7 @@ export class LimitedCounterWidget extends InteractiveWidget {
     const changeMax = (amount: number) => this.changeMax(amount);
 
     // Turn this counter into another element type: `clock: 3/10`
-    const convertTo = (prefix: string, event: MouseEvent) => {
+    const convertTo = (prefix: string, event: ClickOrKeyEvent) => {
       this.conversionPrefix = prefix;
       this.needsRedraw = true;
       onChange?.(event);

@@ -1,6 +1,6 @@
 import esbuild from "esbuild";
 import process from "process";
-import builtins from "builtin-modules";
+import { builtinModules } from "node:module";
 import { sassPlugin } from "esbuild-sass-plugin";
 
 const banner = `/*
@@ -17,32 +17,24 @@ const context = await esbuild.context({
   },
   entryPoints: ["src/main.ts", "src/styles.scss"],
   bundle: true,
+  // Modules that Obsidian already provides at runtime. They are left out of
+  // the bundle, and the plugin uses Obsidian's copy instead. The list matches
+  // Obsidian's sample plugin.
   external: [
     "obsidian",
     "electron",
-    "codemirror",
     "@codemirror/autocomplete",
-    "@codemirror/closebrackets",
     "@codemirror/collab",
     "@codemirror/commands",
-    "@codemirror/comment",
-    "@codemirror/fold",
-    "@codemirror/gutter",
-    "@codemirror/highlight",
-    "@codemirror/history",
     "@codemirror/language",
     "@codemirror/lint",
-    "@codemirror/matchbrackets",
-    "@codemirror/panel",
-    "@codemirror/rangeset",
-    "@codemirror/rectangular-selection",
     "@codemirror/search",
     "@codemirror/state",
-    "@codemirror/stream-parser",
-    "@codemirror/text",
-    "@codemirror/tooltip",
     "@codemirror/view",
-    ...builtins,
+    "@lezer/common",
+    "@lezer/highlight",
+    "@lezer/lr",
+    ...builtinModules,
   ],
   plugins: [sassPlugin()],
   format: "cjs",

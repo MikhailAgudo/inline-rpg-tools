@@ -34,7 +34,8 @@ import {
 } from "./settings";
 
 export default class InlineRpgToolsPlugin extends Plugin {
-  settings: InlineRpgToolsSettings;
+  /** Starts as the defaults; `loadSettings` adds the saved settings */
+  settings: InlineRpgToolsSettings = { ...DEFAULT_SETTINGS };
 
   async onload() {
     await this.loadSettings();

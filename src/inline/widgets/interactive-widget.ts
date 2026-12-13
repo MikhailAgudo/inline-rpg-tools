@@ -18,7 +18,7 @@
  * (color, size, ...) still work.
  */
 
-import { DomOptions, WidgetOptions } from "./types";
+import { ClickOrKeyEvent, DomOptions, WidgetOptions } from "./types";
 import { MenuOption } from "./menu";
 
 export abstract class InteractiveWidget {
@@ -34,8 +34,11 @@ export abstract class InteractiveWidget {
    */
   needsRedraw = false;
 
-  /** The widget's root element, created by `generateDOM` */
-  el: HTMLElement;
+  /**
+   * The widget's root element, created by `generateDOM`. The `!` tells
+   * TypeScript it is set there instead of in the constructor.
+   */
+  el!: HTMLElement;
 
   /** CSS class that greys the widget out while it is locked */
   protected abstract readonly lockedCssClass: string;
@@ -68,7 +71,9 @@ export abstract class InteractiveWidget {
   }
 
   /** The "Lock" menu item, which adds or removes the `!` in the markdown */
-  protected lockMenuOption(onChange?: (event: MouseEvent) => void): MenuOption {
+  protected lockMenuOption(
+    onChange?: (event: ClickOrKeyEvent) => void,
+  ): MenuOption {
     return {
       title: "Lock",
       checked: this.lockedInMarkdown,

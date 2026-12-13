@@ -67,7 +67,8 @@ export class TabStopWidget {
 
   updateInitialWidth: (width: number) => void;
 
-  el: HTMLElement;
+  /** The spacer element, created by `generateDOM` */
+  el!: HTMLElement;
 
   private schedule?: MeasureScheduler;
 

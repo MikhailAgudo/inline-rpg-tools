@@ -1,4 +1,5 @@
-FROM node:20-alpine
+# The build tools need Node.js 22.13 or newer
+FROM node:24-alpine
 
 WORKDIR /app
 

@@ -10,6 +10,7 @@
 import { App, TFile } from "obsidian";
 import { replaceInFile } from "../../utils/replace-in-file";
 import { InteractiveWidget } from "../widgets/interactive-widget";
+import { ClickOrKeyEvent } from "../widgets/types";
 import { getWidgetLines } from "./source-lines";
 
 export type ReadingViewWidgetOptions = {
@@ -62,7 +63,7 @@ export class ReadingViewWidget {
   }
 
   /** Write the widget's new state into the note */
-  saveToNote(event?: MouseEvent) {
+  saveToNote(event?: ClickOrKeyEvent) {
     const [lineStart, lineEnd] = getWidgetLines(this, event);
     const previousMarkdown = this.markdown;
     const newMarkdown = this.widget.toMarkdown("`");

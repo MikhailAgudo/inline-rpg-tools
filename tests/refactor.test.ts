@@ -27,7 +27,9 @@ afterEach(() => {
 
 // One syntax tree per editor state, like the real parser
 const trees = new WeakMap<EditorState, unknown>();
-beforeEach(() =>
+// The braces matter: Vitest runs a function returned from beforeEach as a
+// cleanup step after the test, and mockImplementation returns the mock.
+beforeEach(() => {
   syntaxTreeMock.mockImplementation((state: EditorState) => {
     if (!trees.has(state)) {
       const nodes: Array<{ from: number; to: number }> = [];
@@ -50,8 +52,8 @@ beforeEach(() =>
       });
     }
     return trees.get(state);
-  }),
-);
+  });
+});
 
 const createView = (doc: string) => {
   const extension = createLivePreviewExtension({

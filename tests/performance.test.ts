@@ -21,25 +21,29 @@ afterEach(() => {
 
 // One tree object per state, like the real parser
 const trees = new WeakMap<EditorState, unknown>();
-beforeEach(() => syntaxTreeMock.mockImplementation((state: EditorState) => {
-  if (!trees.has(state)) {
-    const nodes: Array<{ from: number; to: number }> = [];
-    const pattern = /`[^`]*`/g;
-    const text = state.doc.toString();
-    for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
-      nodes.push({ from: match.index, to: match.index + match[0].length });
+// The braces matter: Vitest runs a function returned from beforeEach as a
+// cleanup step after the test, and mockImplementation returns the mock.
+beforeEach(() => {
+  syntaxTreeMock.mockImplementation((state: EditorState) => {
+    if (!trees.has(state)) {
+      const nodes: Array<{ from: number; to: number }> = [];
+      const pattern = /`[^`]*`/g;
+      const text = state.doc.toString();
+      for (let match = pattern.exec(text); match; match = pattern.exec(text)) {
+        nodes.push({ from: match.index, to: match.index + match[0].length });
+      }
+      trees.set(state, {
+        iterate: ({ from, to, enter }: any) =>
+          nodes
+            .filter((node) => node.from <= to && node.to >= from)
+            .forEach((node) =>
+              enter({ ...node, type: { name: "inline-code" }, node: { ...node } }),
+            ),
+      });
     }
-    trees.set(state, {
-      iterate: ({ from, to, enter }: any) =>
-        nodes
-          .filter((node) => node.from <= to && node.to >= from)
-          .forEach((node) =>
-            enter({ ...node, type: { name: "inline-code" }, node: { ...node } }),
-          ),
-    });
-  }
-  return trees.get(state);
-}));
+    return trees.get(state);
+  });
+});
 
 const createView = (doc: string, settings: any = {}) => {
   const extension = createLivePreviewExtension({

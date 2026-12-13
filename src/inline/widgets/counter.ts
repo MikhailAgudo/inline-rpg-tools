@@ -20,7 +20,7 @@ import {
   matchWholeCodeSpan,
   splitLockMark,
 } from "./syntax";
-import { DomOptions, WidgetOptions } from "./types";
+import { ClickOrKeyEvent, DomOptions, WidgetOptions } from "./types";
 
 const COUNTER_SYNTAX = "!?[+-]?\\d+";
 
@@ -36,9 +36,10 @@ const BIG_STEP = 10;
 export class CounterWidget extends InteractiveWidget {
   value = 0;
 
-  minusEl: HTMLElement;
-  valueEl: HTMLElement;
-  plusEl: HTMLElement;
+  // Created by `generateDOM`, which always runs before these are used
+  minusEl!: HTMLElement;
+  valueEl!: HTMLElement;
+  plusEl!: HTMLElement;
 
   protected readonly lockedCssClass = "srt-count-disabled";
 
@@ -91,7 +92,7 @@ export class CounterWidget extends InteractiveWidget {
     this.plusEl.classList.add("clickable-icon");
     setIcon(this.plusEl, "plus");
 
-    const changeAndSave = (amount: number, event: MouseEvent) => {
+    const changeAndSave = (amount: number, event: ClickOrKeyEvent) => {
       if (this.changeValue(amount)) {
         onChange?.(event);
       }

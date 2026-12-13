@@ -8,6 +8,7 @@
 
 import { EditorView } from "@codemirror/view";
 import { App, Editor, MarkdownView, TFile } from "obsidian";
+import { ClickOrKeyEvent } from "../widgets/types";
 
 /** Obsidian's editor, with two members its type definitions leave out */
 type EditorWithInternals = Editor & {
@@ -23,6 +24,14 @@ const isQuoteLine = (text: string): boolean => text.trim().startsWith(">");
 
 const isCalloutHeader = (text: string): boolean =>
   text.trim().startsWith("> [!");
+
+/**
+ * True for mouse events, which have a position on screen. Checks for the
+ * position itself, because `instanceof MouseEvent` fails for events from
+ * popout windows (each window has its own `MouseEvent` class).
+ */
+const isMouseEvent = (event?: ClickOrKeyEvent): event is MouseEvent =>
+  !!event && "clientX" in event;
 
 /** What a widget knows about where it came from */
 export type WidgetSource = {
@@ -43,7 +52,7 @@ export type WidgetSource = {
  */
 export const getWidgetLines = (
   widget: WidgetSource,
-  event?: MouseEvent,
+  event?: ClickOrKeyEvent,
 ): LineRange => {
   const linesAreKnown = widget.lineStart !== -1 && widget.lineEnd !== -1;
 
@@ -122,7 +131,7 @@ const findLinesInEditor = ({
   file,
 }: {
   app: App;
-  event?: MouseEvent;
+  event?: ClickOrKeyEvent;
   el?: HTMLElement;
   file?: TFile;
 }): LineRange => {
@@ -187,8 +196,9 @@ const findLinesInEditor = ({
     }
   }
 
-  // 3. Last resort: the line under the mouse
-  if (!event || typeof editor?.posAtMouse !== "function") {
+  // 3. Last resort: the line under the mouse. A menu item chosen with the
+  //    keyboard has no mouse position, so it can't use this step.
+  if (!isMouseEvent(event) || typeof editor?.posAtMouse !== "function") {
     return UNKNOWN_LINES;
   }
 

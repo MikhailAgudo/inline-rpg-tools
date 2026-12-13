@@ -78,8 +78,9 @@ export class ClockWidget extends InteractiveWidget {
   color = "";
   size = CLOCK_SIZES.default;
 
-  btnEl: HTMLElement;
-  svgEl: SVGElement;
+  // Created by `generateDOM`, which always runs before these are used
+  btnEl!: HTMLElement;
+  svgEl!: SVGElement;
 
   protected readonly lockedCssClass = "srt-clock-disabled";
 

@@ -121,10 +121,10 @@ describe("getWidgetLines", () => {
       },
     } as any;
 
-    expect(getWidgetLines(widget, { target } as unknown as MouseEvent)).toEqual([
-      1,
-      3,
-    ]);
+    // A mouse event has a position on screen; step 3 needs one
+    const click = { target, clientX: 10, clientY: 20 } as unknown as MouseEvent;
+
+    expect(getWidgetLines(widget, click)).toEqual([1, 3]);
     callout.remove();
   });
 

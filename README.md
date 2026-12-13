@@ -97,7 +97,7 @@ AC ` ` `16`
 
 ### From Source
 1. Clone or copy this repository into your vault's plugins folder: `<vault>/.obsidian/plugins/inline-rpg-tools`
-2. Install dependencies and build:
+2. Install dependencies and build (needs Node.js 22.13 or newer):
    ```bash
    npm install
    npm run build

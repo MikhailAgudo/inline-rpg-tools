@@ -2,6 +2,13 @@
  * Types shared by every widget.
  */
 
+/**
+ * The event behind a change the user made. Clicks give a `MouseEvent`, but
+ * menu items can also be chosen with the keyboard, which gives a
+ * `KeyboardEvent` with no mouse position.
+ */
+export type ClickOrKeyEvent = MouseEvent | KeyboardEvent;
+
 /** What a view hands to a widget's `generateDOM` */
 export type DomOptions = {
   /**
@@ -12,7 +19,7 @@ export type DomOptions = {
   onFocus?: () => void;
 
   /** Save the widget's new state. Called after every change the user makes. */
-  onChange?: (event?: MouseEvent) => void;
+  onChange?: (event?: ClickOrKeyEvent) => void;
 
   /** Document to create elements in, so widgets work in popout windows */
   doc?: Document;

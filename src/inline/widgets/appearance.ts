@@ -4,6 +4,7 @@
 
 import { capitalize } from "../../utils";
 import { MenuEntry, SEPARATOR } from "./menu";
+import { ClickOrKeyEvent } from "./types";
 
 /** Obsidian's theme colors. CSS has them as `--color-red` and so on. */
 export const KNOWN_COLORS = [
@@ -104,9 +105,9 @@ type ResizableWidget = { size: number; needsRedraw: boolean };
 /** The "Color" submenu: Default, then every theme color */
 export const colorSubmenu = (
   widget: ColorableWidget,
-  onChange?: (event: MouseEvent) => void,
+  onChange?: (event: ClickOrKeyEvent) => void,
 ): MenuEntry[] => {
-  const setColor = (color: string, event: MouseEvent) => {
+  const setColor = (color: string, event: ClickOrKeyEvent) => {
     widget.color = color;
 
     // The widget's shapes have to be drawn again in the new color
@@ -135,9 +136,9 @@ export const colorSubmenu = (
 export const sizeSubmenu = (
   widget: ResizableWidget,
   sizes: SizeOptions,
-  onChange?: (event: MouseEvent) => void,
+  onChange?: (event: ClickOrKeyEvent) => void,
 ): MenuEntry[] => {
-  const setSize = (size: number, event: MouseEvent) => {
+  const setSize = (size: number, event: ClickOrKeyEvent) => {
     widget.size = size;
 
     // The widget's shapes have to be drawn again at the new size
