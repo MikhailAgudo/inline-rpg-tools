@@ -1,6 +1,6 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it, vi } from "vitest";
-import { replaceInlineCode } from "../src/inline/live/shared";
+import { replaceInlineCode } from "../src/inline/live/inline-code";
 
 describe("replaceInlineCode with a stale syntax node", () => {
   it("relocates the widget's code span instead of overwriting other text", () => {
@@ -11,7 +11,7 @@ describe("replaceInlineCode with a stale syntax node", () => {
     const node = { from: 11, to: 16 } as any;
 
     replaceInlineCode(view, node, (wrap) => `${wrap}1d100: 89${wrap}`, {
-      originalText: "`1d100`",
+      expectedMarkdown: "`1d100`",
     });
 
     const from = lines[0].length + 1 + 2;
@@ -23,7 +23,7 @@ describe("replaceInlineCode with a stale syntax node", () => {
   it("does nothing when the original code span no longer exists", () => {
     const view = { state: { doc: Text.of(["plain text"]) }, dispatch: vi.fn() } as any;
     replaceInlineCode(view, { from: 0, to: 5 } as any, () => "`x`", {
-      originalText: "`d20`",
+      expectedMarkdown: "`d20`",
     });
     expect(view.dispatch).not.toHaveBeenCalled();
   });

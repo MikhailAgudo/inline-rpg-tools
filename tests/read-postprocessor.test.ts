@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { TFile } from "obsidian";
-import { soloToolkitPostprocessor } from "../src/inline/read";
+import { createReadingViewPostProcessor } from "../src/inline/read";
 
 const makePlugin = (options?: {
   enabled?: boolean;
@@ -18,7 +18,7 @@ const makePlugin = (options?: {
   return {
     plugin: {
       settings: {
-        inlineCounters: options?.enabled ?? true,
+        inlineEnabled: options?.enabled ?? true,
         inlineProgressHighlight: options?.highlight ?? true,
       },
       app: { vault },
@@ -44,7 +44,7 @@ describe("reading-view postprocessor", () => {
     container.innerHTML =
       "<code>d6</code> <code>2</code> <code>1/4</code> <code>boxes:1/4</code> <code>clock:1/4</code>";
 
-    soloToolkitPostprocessor(plugin)(container, makeContext(10, 10) as any);
+    createReadingViewPostProcessor(plugin)(container, makeContext(10, 10) as any);
 
     expect(container.querySelector(".srt-dice")).not.toBeNull();
     expect(container.querySelectorAll(".srt-count")).toHaveLength(2);
@@ -60,7 +60,7 @@ describe("reading-view postprocessor", () => {
     const disabled = makePlugin({ enabled: false });
     const disabledContainer = document.createElement("p");
     disabledContainer.innerHTML = "<code>2</code>";
-    soloToolkitPostprocessor(disabled.plugin)(
+    createReadingViewPostProcessor(disabled.plugin)(
       disabledContainer,
       makeContext(0, 0) as any,
     );
@@ -70,7 +70,7 @@ describe("reading-view postprocessor", () => {
     const missingFile = makePlugin({ file: {} });
     const missingContainer = document.createElement("p");
     missingContainer.innerHTML = "<code>2</code>";
-    soloToolkitPostprocessor(missingFile.plugin)(
+    createReadingViewPostProcessor(missingFile.plugin)(
       missingContainer,
       makeContext(0, 0) as any,
     );
@@ -84,7 +84,7 @@ describe("reading-view postprocessor", () => {
     const container = document.createElement("p");
     container.innerHTML = "first <code>2</code>, then <code>3</code>";
 
-    soloToolkitPostprocessor(plugin)(container, makeContext(0, 0) as any);
+    createReadingViewPostProcessor(plugin)(container, makeContext(0, 0) as any);
     const counters = container.querySelectorAll(".srt-count");
     const secondPlus = counters[1].querySelectorAll("button")[1] as HTMLButtonElement;
     secondPlus.click();
@@ -108,7 +108,7 @@ describe("reading-view postprocessor", () => {
     container.dataset.kanbanSourceLineEnd = "4";
     container.innerHTML = "row <code>3</code> and <code>7</code>";
 
-    soloToolkitPostprocessor(plugin)(container, makeContext(1, 1) as any);
+    createReadingViewPostProcessor(plugin)(container, makeContext(1, 1) as any);
     const counters = container.querySelectorAll(".srt-count");
     (counters[1].querySelectorAll("button")[1] as HTMLButtonElement).click();
 

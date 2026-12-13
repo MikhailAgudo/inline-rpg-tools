@@ -7,10 +7,10 @@ vi.mock("@codemirror/language", async () => {
   return { ...actual, syntaxTree: syntaxTreeMock };
 });
 import { editorLivePreviewField } from "obsidian";
-import { refreshInlineWidgets, soloToolkitExtension } from "../src/inline/live";
-import { replaceInlineCode } from "../src/inline/live/shared";
-import { SpaceWidget } from "../src/inline/live/space";
-import { CountWidgetBase, SpaceWidgetBase } from "../src/inline/base";
+import { refreshInlineWidgets, createLivePreviewExtension } from "../src/inline/live";
+import { replaceInlineCode } from "../src/inline/live/inline-code";
+import { LivePreviewTabStop } from "../src/inline/live/widgets";
+import { CounterWidget, TabStopWidget } from "../src/inline/widgets";
 
 const views: EditorView[] = [];
 afterEach(() => {
@@ -42,8 +42,8 @@ beforeEach(() => syntaxTreeMock.mockImplementation((state: EditorState) => {
 }));
 
 const createView = (doc: string, settings: any = {}) => {
-  const extension = soloToolkitExtension({
-    settings: { inlineCounters: true, inlineProgressHighlight: true, ...settings },
+  const extension = createLivePreviewExtension({
+    settings: { inlineEnabled: true, inlineProgressHighlight: true, ...settings },
   } as any);
   const view = new EditorView({
     state: EditorState.create({
@@ -68,7 +68,7 @@ const widgets = (plugin: any) => {
 describe("live preview performance", () => {
   it("holds plain positions, not syntax nodes", () => {
     const { plugin } = createView("`3` tail");
-    expect(Object.keys(widgets(plugin)[0].node).sort()).toEqual(["from", "to"]);
+    expect(Object.keys(widgets(plugin)[0].range).sort()).toEqual(["from", "to"]);
   });
 
   it("keeps widgets for unchanged elements while typing elsewhere", () => {
@@ -83,7 +83,7 @@ describe("live preview performance", () => {
 
     expect(after).toHaveLength(3);
     after.forEach((widget, index) => expect(widget).toBe(before[index]));
-    expect(after[0].node).toEqual({ from: 4, to: 7 });
+    expect(after[0].range).toEqual({ from: 4, to: 7 });
   });
 
   it("creates a new widget only for the element that changed", () => {
@@ -94,7 +94,7 @@ describe("live preview performance", () => {
     const after = widgets(plugin);
 
     expect(after[0]).not.toBe(before[0]);
-    expect(after[0].originalText).toBe("`7`");
+    expect(after[0].markdown).toBe("`7`");
     expect(after[1]).toBe(before[1]);
   });
 
@@ -127,8 +127,8 @@ describe("live preview performance", () => {
 
 describe("settings refresh effect", () => {
   it("ignores setting changes until the refresh effect arrives", () => {
-    const settings = { inlineCounters: true, inlineProgressHighlight: true, inlineDice: true };
-    const extension = soloToolkitExtension({ settings } as any);
+    const settings = { inlineEnabled: true, inlineProgressHighlight: true, inlineDice: true };
+    const extension = createLivePreviewExtension({ settings } as any);
     const view = new EditorView({
       state: EditorState.create({
         doc: "`3` `d20` tail",
@@ -157,7 +157,7 @@ describe("relocating a stale widget", () => {
     const view = { state: { doc }, dispatch: vi.fn() } as any;
 
     replaceInlineCode(view, { from: 0, to: 3 }, (wrap) => `${wrap}4${wrap}`, {
-      originalText: "`3`",
+      expectedMarkdown: "`3`",
     });
 
     expect(toString).not.toHaveBeenCalled();
@@ -170,9 +170,9 @@ describe("relocating a stale widget", () => {
 describe("tab stop measuring", () => {
   it("measures through CodeMirror's measure cycle in Live Preview", () => {
     const requestMeasure = vi.fn();
-    const widget = new SpaceWidget({
-      originalNode: { from: 0, to: 3 },
-      originalText: "` `",
+    const widget = new LivePreviewTabStop({
+      range: { from: 0, to: 3 },
+      markdown: "` `",
       initialWidth: 0,
       updateInitialWidth: () => undefined,
     });
@@ -180,15 +180,15 @@ describe("tab stop measuring", () => {
 
     expect(requestMeasure).toHaveBeenCalledTimes(1);
     const { read, write } = requestMeasure.mock.calls[0][0];
-    Object.defineProperty(widget.base.el, "offsetLeft", { get: () => 6 });
+    Object.defineProperty(widget.widget.el, "offsetLeft", { get: () => 6 });
     write(read());
-    expect(widget.base.width).toBe(24);
+    expect(widget.widget.width).toBe(24);
   });
 
   it("does not read the layout of a detached spacer", () => {
     vi.useFakeTimers();
-    const space = new SpaceWidgetBase({
-      originalText: "` `",
+    const space = new TabStopWidget({
+      markdown: "` `",
       initialWidth: 0,
       updateInitialWidth: () => undefined,
     });
@@ -205,7 +205,7 @@ describe("tab stop measuring", () => {
 describe("popout windows", () => {
   it("creates widgets in the given document", () => {
     const other = document.implementation.createHTMLDocument("popout");
-    const counter = new CountWidgetBase({ originalText: "`3`" });
+    const counter = new CounterWidget({ markdown: "`3`" });
     counter.generateDOM({ doc: other });
     expect(counter.el.ownerDocument).toBe(other);
   });

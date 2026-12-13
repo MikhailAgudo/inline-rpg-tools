@@ -18,26 +18,26 @@ vi.mock("@codemirror/language", async () => {
 import { editorLivePreviewField, TFile } from "obsidian";
 import {
   CLOCK_REGEX,
-  CLOCK_REGEX_G,
-  ClockWidgetBase,
-  COUNT_LIMIT_REGEX,
-  COUNT_LIMIT_REGEX_G,
-  COUNT_REGEX,
-  COUNT_REGEX_G,
-  CountLimitWidgetBase,
-  CountWidgetBase,
+  CLOCK_SEARCH_REGEX,
+  ClockWidget,
+  LIMITED_COUNTER_REGEX,
+  LIMITED_COUNTER_SEARCH_REGEX,
+  COUNTER_REGEX,
+  COUNTER_SEARCH_REGEX,
+  LimitedCounterWidget,
+  CounterWidget,
   DICE_REGEX,
-  DICE_REGEX_G,
-  DiceWidgetBase,
-  SPACE_REGEX,
+  DICE_SEARCH_REGEX,
+  DiceWidget,
+  TAB_STOP_REGEX,
   TRACK_REGEX,
-  TRACK_REGEX_G,
-  TrackWidgetBase,
-} from "../src/inline/base";
-import { refreshInlineWidgets, soloToolkitExtension } from "../src/inline/live";
-import { DiceWidget } from "../src/inline/live/dice";
-import { soloToolkitPostprocessor } from "../src/inline/read";
-import { DEFAULT_SETTINGS, SoloToolkitSettingTab } from "../src/settings";
+  TRACK_SEARCH_REGEX,
+  TrackWidget,
+} from "../src/inline/widgets";
+import { refreshInlineWidgets, createLivePreviewExtension } from "../src/inline/live";
+import { LivePreviewWidget } from "../src/inline/live/widgets";
+import { createReadingViewPostProcessor } from "../src/inline/read";
+import { DEFAULT_SETTINGS, InlineRpgToolsSettingTab } from "../src/settings";
 
 type MockMenuItem = {
   title: string;
@@ -111,14 +111,14 @@ const clickMenuItemIfEnabled = (item: MockMenuItem | undefined) => {
 };
 
 const rollWidget = async (
-  originalText: string,
+  markdown: string,
   sequence: number[],
   fallback?: number,
 ) => {
   vi.useFakeTimers();
   mockRandomSequence(sequence, fallback);
 
-  const dice = new DiceWidgetBase({ originalText });
+  const dice = new DiceWidget({ markdown });
   const onChange = vi.fn();
   dice.generateDOM({ onChange });
 
@@ -176,7 +176,7 @@ const createLiveView = (
   selection = EditorSelection.single(doc.length),
 ) => {
   const pluginObj = { settings };
-  const extension = soloToolkitExtension(pluginObj as any);
+  const extension = createLivePreviewExtension(pluginObj as any);
   const state = EditorState.create({
     doc,
     selection,
@@ -276,7 +276,7 @@ describe("extended dice notation syntax", () => {
     "`2 + 2d6 + 1d4 + 8,red: 5, 3, 4, 2, 8 (22)`",
   ])("recognizes extended dice notation %s", (notation) => {
     expect(DICE_REGEX.test(notation)).toBe(true);
-    expect(notation.match(DICE_REGEX_G)).toEqual([notation]);
+    expect(notation.match(DICE_SEARCH_REGEX)).toEqual([notation]);
   });
 
   it.each(["`2 + 8`", "`5 + 3 - 1`", "`1d6+5!`", "`1d6-2!`", "`2d6+3!2`"])(
@@ -289,86 +289,86 @@ describe("extended dice notation syntax", () => {
 
 describe("extended dice parsing, string output, and blank defaults", () => {
   it("parses and round-trips keep/drop, exploding, success pool, versus, and formula dice", () => {
-    const kh = new DiceWidgetBase({ originalText: "`4d6kh3: 6, 5, 4 (15)`" });
+    const kh = new DiceWidget({ markdown: "`4d6kh3: 6, 5, 4 (15)`" });
     expect(kh.value).toBe(15);
-    expect(kh.getText("`")).toBe("`4d6kh3: 6, 5, 4 (15)`");
+    expect(kh.toMarkdown("`")).toBe("`4d6kh3: 6, 5, 4 (15)`");
 
-    const dl = new DiceWidgetBase({ originalText: "`3d6dl1: 5, 4 (9)`" });
+    const dl = new DiceWidget({ markdown: "`3d6dl1: 5, 4 (9)`" });
     expect(dl.value).toBe(9);
-    expect(dl.getText("`")).toBe("`3d6dl1: 5, 4 (9)`");
+    expect(dl.toMarkdown("`")).toBe("`3d6dl1: 5, 4 (9)`");
 
-    const dh = new DiceWidgetBase({ originalText: "`4d10dh2: 3, 5 (8)`" });
+    const dh = new DiceWidget({ markdown: "`4d10dh2: 3, 5 (8)`" });
     expect(dh.value).toBe(8);
-    expect(dh.getText("`")).toBe("`4d10dh2: 3, 5 (8)`");
+    expect(dh.toMarkdown("`")).toBe("`4d10dh2: 3, 5 (8)`");
 
-    const exploding = new DiceWidgetBase({
-      originalText: "`1d4!: 4, 4, 2 (10)`",
+    const exploding = new DiceWidget({
+      markdown: "`1d4!: 4, 4, 2 (10)`",
     });
     expect(exploding.value).toBe(10);
-    expect(exploding.getText("`")).toMatch(/^`1?d4!: 4, 4, 2 \(10\)`$/);
+    expect(exploding.toMarkdown("`")).toMatch(/^`1?d4!: 4, 4, 2 \(10\)`$/);
 
-    const capped = new DiceWidgetBase({
-      originalText: "`1d4!2: 4, 4, 4 (12)`",
+    const capped = new DiceWidget({
+      markdown: "`1d4!2: 4, 4, 4 (12)`",
     });
     expect(capped.value).toBe(12);
-    expect(capped.getText("`")).toMatch(/^`1?d4!2: 4, 4, 4 \(12\)`$/);
+    expect(capped.toMarkdown("`")).toMatch(/^`1?d4!2: 4, 4, 4 \(12\)`$/);
 
-    const multi = new DiceWidgetBase({
-      originalText: "`3d6!: 6, 2, 3, 6, 6, 1 (24)`",
+    const multi = new DiceWidget({
+      markdown: "`3d6!: 6, 2, 3, 6, 6, 1 (24)`",
     });
     expect(multi.value).toBe(24);
-    expect(multi.getText("`")).toBe("`3d6!: 6, 2, 3, 6, 6, 1 (24)`");
+    expect(multi.toMarkdown("`")).toBe("`3d6!: 6, 2, 3, 6, 6, 1 (24)`");
 
-    const above = new DiceWidgetBase({ originalText: "`3d6sa3: 1, 0, 1 (2)`" });
+    const above = new DiceWidget({ markdown: "`3d6sa3: 1, 0, 1 (2)`" });
     expect(above.value).toBe(2);
-    expect(above.getText("`")).toBe("`3d6sa3: 1, 0, 1 (2)`");
+    expect(above.toMarkdown("`")).toBe("`3d6sa3: 1, 0, 1 (2)`");
 
-    const below = new DiceWidgetBase({
-      originalText: "`3d20sb12: 1, 0, 0 (1)`",
+    const below = new DiceWidget({
+      markdown: "`3d20sb12: 1, 0, 0 (1)`",
     });
     expect(below.value).toBe(1);
-    expect(below.getText("`")).toBe("`3d20sb12: 1, 0, 0 (1)`");
+    expect(below.toMarkdown("`")).toBe("`3d20sb12: 1, 0, 0 (1)`");
 
-    const versusSingle = new DiceWidgetBase({
-      originalText: "`1d20>=15: Pass`",
+    const versusSingle = new DiceWidget({
+      markdown: "`1d20>=15: Pass`",
     });
     versusSingle.generateDOM({});
     expect(versusSingle.valueEl.innerText).toBe("Pass");
-    expect(versusSingle.getText("`")).toMatch(/^`1?d20 ?>= ?15: Pass`$/);
+    expect(versusSingle.toMarkdown("`")).toMatch(/^`1?d20 ?>= ?15: Pass`$/);
 
-    const versusMulti = new DiceWidgetBase({
-      originalText: "`4d6kh3 >= 12: 6, 5, 4 (Pass)`",
+    const versusMulti = new DiceWidget({
+      markdown: "`4d6kh3 >= 12: 6, 5, 4 (Pass)`",
     });
     versusMulti.generateDOM({});
     expect(versusMulti.valueEl.innerText).toBe("Pass");
-    expect(versusMulti.getText("`")).toMatch(
+    expect(versusMulti.toMarkdown("`")).toMatch(
       /^`4d6kh3 ?>= ?12: 6, 5, 4 \(Pass\)`$/,
     );
 
-    const formula = new DiceWidgetBase({
-      originalText: "`2 + 2d6 + 1d4 + 8: 5, 3, 4, 2, 8 (22)`",
+    const formula = new DiceWidget({
+      markdown: "`2 + 2d6 + 1d4 + 8: 5, 3, 4, 2, 8 (22)`",
     });
     formula.generateDOM({});
     expect(formula.valueEl.innerText).toBe("22");
-    expect(formula.getText("`")).toMatch(
+    expect(formula.toMarkdown("`")).toMatch(
       /^`2 ?\+ ?2d6 ?\+ ?1?d4 ?\+ ?8: 5, 3, 4, 2, 8 \(22\)`$/,
     );
   });
 
   it("displays and preserves arbitrary saved string results", () => {
-    const crit = new DiceWidgetBase({ originalText: "`2d6+5: Critical`" });
+    const crit = new DiceWidget({ markdown: "`2d6+5: Critical`" });
     const onChange = vi.fn();
     crit.generateDOM({ onChange });
 
     expect(crit.valueEl.innerText).toBe("Critical");
-    expect(crit.getText("`")).toBe("`2d6+5: Critical`");
+    expect(crit.toMarkdown("`")).toBe("`2d6+5: Critical`");
 
     fireContextMenu(crit.el.oncontextmenu);
     const colorMenu = menuItem("Color").submenu as MockMenu;
     menuItem("Blue", colorMenu).click?.(new MouseEvent("click"));
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect(crit.getText("`")).toBe("`2d6+5,blue: Critical`");
+    expect(crit.toMarkdown("`")).toBe("`2d6+5,blue: Critical`");
   });
 
   it("renders blank text by default on unrolled dice and reflects configured color on the SVG graphic", () => {
@@ -379,21 +379,21 @@ describe("extended dice parsing, string output, and blank defaults", () => {
       "`1d20>=15`",
       "`2 + 2d6 + 1d4 + 8`",
     ]) {
-      const dice = new DiceWidgetBase({ originalText: notation });
+      const dice = new DiceWidget({ markdown: notation });
       dice.generateDOM({});
       expect(dice.valueEl.innerText.trim()).toBe("");
       expect(dice.svgEl.querySelector("path")).not.toBeNull();
     }
 
-    const redDie = new DiceWidgetBase({ originalText: "`d20,red`" });
+    const redDie = new DiceWidget({ markdown: "`d20,red`" });
     redDie.generateDOM({});
     expect(redDie.valueEl.innerText.trim()).toBe("");
     const redPath = redDie.svgEl.querySelector("path") as SVGPathElement;
     expect(redPath.style.fill).toBe("var(--color-red)");
     expect(redPath.style.stroke).toBe("var(--color-red)");
 
-    const hexDie = new DiceWidgetBase({
-      originalText: "`2d6+1d4,#fb464c`",
+    const hexDie = new DiceWidget({
+      markdown: "`2d6+1d4,#fb464c`",
     });
     hexDie.generateDOM({});
     expect(hexDie.valueEl.innerText.trim()).toBe("");
@@ -421,7 +421,7 @@ describe("keep and drop dice rolling", () => {
       ...setB,
     ]);
 
-    const text = dice.getText("`");
+    const text = dice.toMarkdown("`");
     expect(text).toMatch(/^`4d6kh3: ([456]), ([456]), ([456]) \(15\)`$/);
     const rolls = text
       .slice("`4d6kh3: ".length, text.indexOf(" ("))
@@ -442,7 +442,7 @@ describe("keep and drop dice rolling", () => {
     ]);
 
     expect(dice.valueEl.innerText).toBe("4");
-    expect(dice.getText("`")).toMatch(/^`2d20kl1: (?:4|4 \(4\))`$/);
+    expect(dice.toMarkdown("`")).toMatch(/^`2d20kl1: (?:4|4 \(4\))`$/);
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -454,7 +454,7 @@ describe("keep and drop dice rolling", () => {
       ...setB,
     ]);
 
-    const text = dice.getText("`");
+    const text = dice.toMarkdown("`");
     expect(text).toMatch(/^`3d6dl1: [25], [25] \(7\)`$/);
     const rolls = text
       .slice("`3d6dl1: ".length, text.indexOf(" ("))
@@ -474,7 +474,7 @@ describe("keep and drop dice rolling", () => {
       ...setB,
     ]);
 
-    const text = dice.getText("`");
+    const text = dice.toMarkdown("`");
     expect(text).toMatch(/^`4d10dh2: [35], [35] \(8\)`$/);
     const rolls = text
       .slice("`4d10dh2: ".length, text.indexOf(" ("))
@@ -497,7 +497,7 @@ describe("exploding dice rolling", () => {
     ]);
 
     expect(dice.valueEl.innerText).toBe("10");
-    expect(dice.getText("`")).toMatch(/^`1?d4!: 4, 4, 2 \(10\)`$/);
+    expect(dice.toMarkdown("`")).toMatch(/^`1?d4!: 4, 4, 2 \(10\)`$/);
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -509,7 +509,7 @@ describe("exploding dice rolling", () => {
     ]);
 
     expect(dice.valueEl.innerText).toBe("2");
-    expect(dice.getText("`")).toMatch(/^`1?d4!: (?:2|2 \(2\))`$/);
+    expect(dice.toMarkdown("`")).toMatch(/^`1?d4!: (?:2|2 \(2\))`$/);
   });
 
   it("caps unbounded exploding dice at 100 explosions (101 total rolls)", async () => {
@@ -521,7 +521,7 @@ describe("exploding dice rolling", () => {
     );
 
     expect(dice.valueEl.innerText).toBe("404");
-    expect(dice.getText("`")).toMatch(/^`1?d4!: (?:4, ){100}4 \(404\)`$/);
+    expect(dice.toMarkdown("`")).toMatch(/^`1?d4!: (?:4, ){100}4 \(404\)`$/);
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -534,7 +534,7 @@ describe("exploding dice rolling", () => {
     );
 
     expect(dice.valueEl.innerText).toBe("12");
-    expect(dice.getText("`")).toMatch(/^`1?d4!2: 4, 4, 4 \(12\)`$/);
+    expect(dice.toMarkdown("`")).toMatch(/^`1?d4!2: 4, 4, 4 \(12\)`$/);
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -549,7 +549,7 @@ describe("exploding dice rolling", () => {
       ...finalRolls,
     ]);
 
-    const text = dice.getText("`");
+    const text = dice.toMarkdown("`");
     expect(text).toMatch(/^`3d6!: (?:\d+, ){5}\d+ \(25\)`$/);
     const rolls = text
       .slice("`3d6!: ".length, text.indexOf(" ("))
@@ -575,7 +575,7 @@ describe("success pool dice rolling", () => {
     ]);
 
     expect(dice.valueEl.innerText).toBe("2");
-    expect(dice.getText("`")).toBe("`3d6sa3: 1, 0, 1 (2)`");
+    expect(dice.toMarkdown("`")).toBe("`3d6sa3: 1, 0, 1 (2)`");
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 
@@ -591,7 +591,7 @@ describe("success pool dice rolling", () => {
     ]);
 
     expect(dice.valueEl.innerText).toBe("1");
-    expect(dice.getText("`")).toBe("`3d20sb12: 1, 0, 0 (1)`");
+    expect(dice.toMarkdown("`")).toBe("`3d20sb12: 1, 0, 0 (1)`");
     expect(onChange).toHaveBeenCalledTimes(1);
   });
 });
@@ -616,8 +616,8 @@ describe("versus output and compound multi-term formulas", () => {
       ]);
 
       expect(dice.valueEl.innerText).toBe(expected);
-      expect(dice.getText("`")).toMatch(new RegExp(`: ${expected}\`$`));
-      expect(dice.getText("`")).not.toContain(`(${expected})`);
+      expect(dice.toMarkdown("`")).toMatch(new RegExp(`: ${expected}\`$`));
+      expect(dice.toMarkdown("`")).not.toContain(`(${expected})`);
       expect(onChange).toHaveBeenCalledTimes(1);
     },
   );
@@ -648,7 +648,7 @@ describe("versus output and compound multi-term formulas", () => {
       ...[2, 6, 4, 5].map((face) => rollValue(face, 6)),
     ]);
     expect(khVersus.valueEl.innerText).toBe("Pass");
-    expect(khVersus.getText("`")).toMatch(
+    expect(khVersus.toMarkdown("`")).toMatch(
       /^`4d6kh3 ?> ?12: [456], [456], [456] \(Pass\)`$/,
     );
 
@@ -661,7 +661,7 @@ describe("versus output and compound multi-term formulas", () => {
       [...warmupSa, ...[4, 3, 6].map((face) => rollValue(face, 6))],
     );
     expect(saVersus.valueEl.innerText).toBe("Pass");
-    expect(saVersus.getText("`")).toMatch(
+    expect(saVersus.toMarkdown("`")).toMatch(
       /^`3d6sa3 ?>= ?2: 1, 0, 1 \(Pass\)`$/,
     );
   });
@@ -674,7 +674,7 @@ describe("versus output and compound multi-term formulas", () => {
     ]);
 
     expect(dice.valueEl.innerText).toBe("Pass");
-    expect(dice.getText("`")).toMatch(
+    expect(dice.toMarkdown("`")).toMatch(
       /^`1?d6 ?- ?10 ?>= ?-7: 4, -10 \(Pass\)`$/,
     );
   });
@@ -692,7 +692,7 @@ describe("versus output and compound multi-term formulas", () => {
     ]);
 
     expect(dice.valueEl.innerText).toBe("22");
-    expect(dice.getText("`")).toMatch(
+    expect(dice.toMarkdown("`")).toMatch(
       /^`2 ?\+ ?2d6 ?\+ ?1?d4 ?\+ ?8: 5, 3, 4, 2, 8 \(22\)`$/,
     );
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -711,7 +711,7 @@ describe("versus output and compound multi-term formulas", () => {
     ]);
 
     expect(dice.valueEl.innerText).toBe("4");
-    expect(dice.getText("`")).toMatch(
+    expect(dice.toMarkdown("`")).toMatch(
       /^`2d6 ?- ?1?d4 ?- ?2: 5, 3, -2, -2 \(4\)`$/,
     );
     expect(onChange).toHaveBeenCalledTimes(1);
@@ -725,7 +725,7 @@ describe("versus output and compound multi-term formulas", () => {
       rollValue(3, 6),
     ]);
     expect(plusDice.valueEl.innerText).toBe("14");
-    expect(plusDice.getText("`")).toMatch(/^`1?d6! ?\+ ?5: 6, 3, 5 \(14\)`$/);
+    expect(plusDice.toMarkdown("`")).toMatch(/^`1?d6! ?\+ ?5: 6, 3, 5 \(14\)`$/);
 
     const { dice: minusDice } = await rollWidget("`1d6!-2`", [
       ...warmup,
@@ -733,7 +733,7 @@ describe("versus output and compound multi-term formulas", () => {
       rollValue(4, 6),
     ]);
     expect(minusDice.valueEl.innerText).toBe("8");
-    expect(minusDice.getText("`")).toMatch(/^`1?d6! ?- ?2: 6, 4, -2 \(8\)`$/);
+    expect(minusDice.toMarkdown("`")).toMatch(/^`1?d6! ?- ?2: 6, 4, -2 \(8\)`$/);
   });
 
   it("combines compound formulas, extended dice modifiers, and versus comparisons", async () => {
@@ -764,7 +764,7 @@ describe("versus output and compound multi-term formulas", () => {
     ]);
 
     expect(dice.valueEl.innerText).toBe("Pass");
-    const text = dice.getText("`");
+    const text = dice.toMarkdown("`");
     expect(text).toMatch(
       /^`4d6kh3 ?\+ ?1?d4! ?- ?2 ?>= ?19: [456], [456], [456], 4, 2, -2 \(Pass\)`$/,
     );
@@ -775,23 +775,23 @@ describe("versus output and compound multi-term formulas", () => {
 describe("extended lock prefix support across all interactive widgets", () => {
   it("recognizes leading ! lock syntax in single and global regexes without cross-matching", () => {
     const cases: Array<[string, RegExp, RegExp]> = [
-      ["`!5`", COUNT_REGEX, COUNT_REGEX_G],
-      ["`!-12`", COUNT_REGEX, COUNT_REGEX_G],
-      ["`!3/5`", COUNT_LIMIT_REGEX, COUNT_LIMIT_REGEX_G],
-      ["`!-2/5`", COUNT_LIMIT_REGEX, COUNT_LIMIT_REGEX_G],
-      ["`!boxes: 2/4`", TRACK_REGEX, TRACK_REGEX_G],
-      ["`!smcircles,blue: 1/5`", TRACK_REGEX, TRACK_REGEX_G],
-      ["`!clock: 1/6`", CLOCK_REGEX, CLOCK_REGEX_G],
-      ["`!lgc,#fb464c,24: 2/8`", CLOCK_REGEX, CLOCK_REGEX_G],
+      ["`!5`", COUNTER_REGEX, COUNTER_SEARCH_REGEX],
+      ["`!-12`", COUNTER_REGEX, COUNTER_SEARCH_REGEX],
+      ["`!3/5`", LIMITED_COUNTER_REGEX, LIMITED_COUNTER_SEARCH_REGEX],
+      ["`!-2/5`", LIMITED_COUNTER_REGEX, LIMITED_COUNTER_SEARCH_REGEX],
+      ["`!boxes: 2/4`", TRACK_REGEX, TRACK_SEARCH_REGEX],
+      ["`!smcircles,blue: 1/5`", TRACK_REGEX, TRACK_SEARCH_REGEX],
+      ["`!clock: 1/6`", CLOCK_REGEX, CLOCK_SEARCH_REGEX],
+      ["`!lgc,#fb464c,24: 2/8`", CLOCK_REGEX, CLOCK_SEARCH_REGEX],
     ];
 
     const allRegexes = [
       DICE_REGEX,
-      COUNT_REGEX,
-      COUNT_LIMIT_REGEX,
+      COUNTER_REGEX,
+      LIMITED_COUNTER_REGEX,
       TRACK_REGEX,
       CLOCK_REGEX,
-      SPACE_REGEX,
+      TAB_STOP_REGEX,
     ];
 
     for (const [text, single, global] of cases) {
@@ -802,12 +802,12 @@ describe("extended lock prefix support across all interactive widgets", () => {
   });
 
   it("locks simple counters with !, preserves +/- right-click ±10 when unlocked, and toggles Lock via value context menu", () => {
-    const locked = new CountWidgetBase({ originalText: "`!5`" });
+    const locked = new CounterWidget({ markdown: "`!5`" });
     const onChange = vi.fn();
     locked.generateDOM({ onChange });
 
     expect(locked.value).toBe(5);
-    expect(locked.getText("`")).toBe("`!5`");
+    expect(locked.toMarkdown("`")).toBe("`!5`");
     expect(locked.el.classList.contains("srt-count-disabled")).toBe(true);
 
     fire(locked.plusEl.onclick);
@@ -819,7 +819,7 @@ describe("extended lock prefix support across all interactive widgets", () => {
 
     fireContextMenu(locked.valueEl.oncontextmenu);
     menuItem("Lock").click?.(new MouseEvent("click"));
-    expect(locked.getText("`")).toBe("`5`");
+    expect(locked.toMarkdown("`")).toBe("`5`");
     expect(locked.el.classList.contains("srt-count-disabled")).toBe(false);
     expect(onChange).toHaveBeenCalledTimes(1);
 
@@ -831,18 +831,18 @@ describe("extended lock prefix support across all interactive widgets", () => {
 
     fireContextMenu(locked.valueEl.oncontextmenu);
     menuItem("Lock").click?.(new MouseEvent("click"));
-    expect(locked.getText("`")).toBe("`!5`");
+    expect(locked.toMarkdown("`")).toBe("`!5`");
     expect(locked.el.classList.contains("srt-count-disabled")).toBe(true);
   });
 
   it("locks limited counters with !, blocks edits and menu mutations, and preserves ! when converting to clock or boxes", () => {
-    const counter = new CountLimitWidgetBase({ originalText: "`!3/5`" });
+    const counter = new LimitedCounterWidget({ markdown: "`!3/5`" });
     const onChange = vi.fn();
     counter.generateDOM({ onChange });
 
     expect(counter.value).toBe(3);
     expect(counter.max).toBe(5);
-    expect(counter.getText("`")).toBe("`!3/5`");
+    expect(counter.toMarkdown("`")).toBe("`!3/5`");
     expect(counter.el.classList.contains("srt-count-disabled")).toBe(true);
 
     fire(counter.plusEl.onclick);
@@ -869,33 +869,33 @@ describe("extended lock prefix support across all interactive widgets", () => {
 
     fireContextMenu(counter.valueEl.oncontextmenu);
     menuItem("Make clock").click?.(new MouseEvent("click"));
-    expect(counter.getText("`")).toBe("`!clock: 3/5`");
+    expect(counter.toMarkdown("`")).toBe("`!clock: 3/5`");
 
-    const counterBoxes = new CountLimitWidgetBase({ originalText: "`!3/5`" });
+    const counterBoxes = new LimitedCounterWidget({ markdown: "`!3/5`" });
     counterBoxes.generateDOM({ onChange: vi.fn() });
     fireContextMenu(counterBoxes.valueEl.oncontextmenu);
     menuItem("Make boxes").click?.(new MouseEvent("click"));
-    expect(counterBoxes.getText("`")).toBe("`!boxes: 3/5`");
+    expect(counterBoxes.toMarkdown("`")).toBe("`!boxes: 3/5`");
 
-    const toggleable = new CountLimitWidgetBase({ originalText: "`!3/5`" });
+    const toggleable = new LimitedCounterWidget({ markdown: "`!3/5`" });
     const toggleChange = vi.fn();
     toggleable.generateDOM({ onChange: toggleChange });
     fireContextMenu(toggleable.valueEl.oncontextmenu);
     menuItem("Lock").click?.(new MouseEvent("click"));
-    expect(toggleable.getText("`")).toBe("`3/5`");
+    expect(toggleable.toMarkdown("`")).toBe("`3/5`");
     expect(toggleable.el.classList.contains("srt-count-disabled")).toBe(false);
     expect(toggleChange).toHaveBeenCalledTimes(1);
   });
 
   it("locks progress tracks with !, blocks clicks and menu mutations, and toggles Lock via context menu", () => {
-    const track = new TrackWidgetBase({
-      originalText: "`!boxes,red: 2/4`",
-      highlight: true,
+    const track = new TrackWidget({
+      markdown: "`!boxes,red: 2/4`",
+      markEveryFifth: true,
     });
     const onChange = vi.fn();
     track.generateDOM({ onChange });
 
-    expect(track.getText("`")).toBe("`!boxes,red: 2/4`");
+    expect(track.toMarkdown("`")).toBe("`!boxes,red: 2/4`");
     expect(track.el.classList.contains("srt-track-disabled")).toBe(true);
 
     fire(track.btnEls[3].onclick);
@@ -911,7 +911,7 @@ describe("extended lock prefix support across all interactive widgets", () => {
 
     fireContextMenu(track.el.oncontextmenu);
     menuItem("Lock").click?.(new MouseEvent("click"));
-    expect(track.getText("`")).toBe("`boxes,red: 2/4`");
+    expect(track.toMarkdown("`")).toBe("`boxes,red: 2/4`");
     expect(track.el.classList.contains("srt-track-disabled")).toBe(false);
     expect(onChange).toHaveBeenCalledTimes(1);
 
@@ -920,11 +920,11 @@ describe("extended lock prefix support across all interactive widgets", () => {
   });
 
   it("locks clocks with !, blocks clicks and menu mutations, and toggles Lock via context menu", () => {
-    const clock = new ClockWidgetBase({ originalText: "`!clock,blue: 1/4`" });
+    const clock = new ClockWidget({ markdown: "`!clock,blue: 1/4`" });
     const onChange = vi.fn();
     clock.generateDOM({ onChange });
 
-    expect(clock.getText("`")).toBe("`!clock,blue: 1/4`");
+    expect(clock.toMarkdown("`")).toBe("`!clock,blue: 1/4`");
     expect(clock.el.classList.contains("srt-clock-disabled")).toBe(true);
 
     fire(clock.btnEl.onclick);
@@ -941,7 +941,7 @@ describe("extended lock prefix support across all interactive widgets", () => {
 
     fireContextMenu(clock.btnEl.oncontextmenu);
     menuItem("Lock").click?.(new MouseEvent("click"));
-    expect(clock.getText("`")).toBe("`clock,blue: 1/4`");
+    expect(clock.toMarkdown("`")).toBe("`clock,blue: 1/4`");
     expect(clock.el.classList.contains("srt-clock-disabled")).toBe(false);
     expect(onChange).toHaveBeenCalledTimes(1);
 
@@ -963,7 +963,7 @@ describe("extended lock prefix support across all interactive widgets", () => {
 describe("expanded settings and live/reading view integration", () => {
   it("defines default values and exposes settings tab toggles for every new setting", async () => {
     expect(DEFAULT_SETTINGS).toMatchObject({
-      inlineCounters: true,
+      inlineEnabled: true,
       inlineProgressHighlight: true,
       inlineDice: true,
       inlineCount: true,
@@ -975,7 +975,7 @@ describe("expanded settings and live/reading view integration", () => {
 
     const settings = { ...DEFAULT_SETTINGS };
     const saveSettings = vi.fn(async () => undefined);
-    const tab = new SoloToolkitSettingTab(
+    const tab = new InlineRpgToolsSettingTab(
       {} as any,
       { settings, saveSettings } as any,
     );
@@ -1014,7 +1014,7 @@ describe("expanded settings and live/reading view integration", () => {
       const { plugin } = makeReadPlugin({ settings: override });
       const container = document.createElement("p");
       container.innerHTML = html;
-      soloToolkitPostprocessor(plugin)(container, {
+      createReadingViewPostProcessor(plugin)(container, {
         sourcePath: "note.md",
         getSectionInfo: () => ({ lineStart: 0, lineEnd: 0 }),
       } as any);
@@ -1060,7 +1060,7 @@ describe("expanded settings and live/reading view integration", () => {
     container.innerHTML =
       "<code>d6: 3</code> <code>2</code> <code>1/4</code> <code>boxes: 1/4</code> <code>clock: 1/4</code>";
 
-    soloToolkitPostprocessor(plugin)(container, {
+    createReadingViewPostProcessor(plugin)(container, {
       sourcePath: "note.md",
       getSectionInfo: () => ({ lineStart: 0, lineEnd: 0 }),
     } as any);
@@ -1115,7 +1115,7 @@ describe("expanded settings and live/reading view integration", () => {
     container.innerHTML =
       "Roll <code>2 + 2d6 + 1d4 >= 14</code> and locked <code>!boxes: 1/4</code>";
 
-    soloToolkitPostprocessor(plugin)(container, {
+    createReadingViewPostProcessor(plugin)(container, {
       sourcePath: "note.md",
       getSectionInfo: () => ({ lineStart: 0, lineEnd: 0 }),
     } as any);
@@ -1237,9 +1237,12 @@ describe("expanded settings and live/reading view integration", () => {
       state: { doc: Text.of([originalText]) },
       dispatch: vi.fn(),
     } as any;
-    const widget = new DiceWidget({
-      originalNode: { from: 0, to: originalText.length } as any,
-      originalText,
+    const widget = new LivePreviewWidget({
+      widget: new DiceWidget({ markdown: originalText }),
+      range: { from: 0, to: originalText.length },
+      markdown: originalText,
+      lockedBySettings: false,
+      markEveryFifth: true,
     });
 
     const dom = widget.toDOM(view);

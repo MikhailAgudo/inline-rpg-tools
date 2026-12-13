@@ -14,7 +14,7 @@ vi.mock("@codemirror/language", async () => {
 });
 
 import { editorLivePreviewField } from "obsidian";
-import { soloToolkitExtension } from "../src/inline/live";
+import { createLivePreviewExtension } from "../src/inline/live";
 
 type InlineNode = { from: number; to: number; name?: string };
 type DecorationEntry = { from: number; to: number; widget: WidgetType };
@@ -69,8 +69,8 @@ const useDocSyntaxNodes = () => {
 };
 
 const createView = (doc: string, selection = EditorSelection.single(doc.length)) => {
-  const extension = soloToolkitExtension({
-    settings: { inlineCounters: true, inlineProgressHighlight: true },
+  const extension = createLivePreviewExtension({
+    settings: { inlineEnabled: true, inlineProgressHighlight: true },
   } as any);
   const state = EditorState.create({
     doc,
@@ -198,8 +198,8 @@ describe("live preview plugin", () => {
       ({ widget }) => widget as any,
     );
     expect(initialSpacers).toHaveLength(2);
-    initialSpacers[0].base.width = 84;
-    initialSpacers[0].base.updateInitialWidth(84);
+    initialSpacers[0].widget.width = 84;
+    initialSpacers[0].widget.updateInitialWidth(84);
 
     view.dispatch({
       changes: { from: doc.length, to: doc.length, insert: "!" },
@@ -208,8 +208,8 @@ describe("live preview plugin", () => {
     const sameSpanSpacers = decorationEntries(plugin).map(
       ({ widget }) => widget as any,
     );
-    expect(sameSpanSpacers[0].base.width).toBe(84);
-    expect(sameSpanSpacers[1].base.width).toBe(0);
+    expect(sameSpanSpacers[0].widget.width).toBe(84);
+    expect(sameSpanSpacers[1].widget.width).toBe(0);
 
     view.dispatch({
       changes: { from: 0, to: 0, insert: "x " },
@@ -218,7 +218,7 @@ describe("live preview plugin", () => {
     const movedSpacers = decorationEntries(plugin).map(
       ({ widget }) => widget as any,
     );
-    expect(movedSpacers[0].base.width).toBe(84);
-    expect(movedSpacers[1].base.width).toBe(0);
+    expect(movedSpacers[0].widget.width).toBe(84);
+    expect(movedSpacers[1].widget.width).toBe(0);
   });
 });

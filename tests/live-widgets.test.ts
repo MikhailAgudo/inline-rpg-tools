@@ -1,52 +1,76 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it, vi } from "vitest";
-import { ClockWidget } from "../src/inline/live/clock";
-import { CountLimitWidget } from "../src/inline/live/countlimit";
-import { CountWidget } from "../src/inline/live/count";
-import { DiceWidget } from "../src/inline/live/dice";
-import { SpaceWidget } from "../src/inline/live/space";
-import { TrackWidget } from "../src/inline/live/track";
+import {
+  LivePreviewTabStop,
+  LivePreviewWidget,
+} from "../src/inline/live/widgets";
+import {
+  ClockWidget,
+  CounterWidget,
+  DiceWidget,
+  InteractiveWidget,
+  LimitedCounterWidget,
+  TrackWidget,
+} from "../src/inline/widgets";
 
-const node = (from: number, to: number) => ({ from, to }) as any;
+const range = (from: number, to: number) => ({ from, to });
+
+const liveWidget = (
+  widget: InteractiveWidget,
+  markdown: string,
+  sourceRange = range(0, markdown.length),
+  markEveryFifth = true,
+) =>
+  new LivePreviewWidget({
+    widget,
+    range: sourceRange,
+    markdown,
+    lockedBySettings: false,
+    markEveryFifth,
+  });
 
 const liveWidgetFactories = [
   {
     name: "dice",
     text: "`d20`",
-    create: (originalNode: any, originalText: string) =>
-      new DiceWidget({ originalNode, originalText }),
+    create: (sourceRange: any, markdown: string) =>
+      liveWidget(new DiceWidget({ markdown }), markdown, sourceRange),
   },
   {
     name: "count",
     text: "`1`",
-    create: (originalNode: any, originalText: string) =>
-      new CountWidget({ originalNode, originalText }),
+    create: (sourceRange: any, markdown: string) =>
+      liveWidget(new CounterWidget({ markdown }), markdown, sourceRange),
   },
   {
     name: "limited counter",
     text: "`1/4`",
-    create: (originalNode: any, originalText: string) =>
-      new CountLimitWidget({ originalNode, originalText }),
+    create: (sourceRange: any, markdown: string) =>
+      liveWidget(new LimitedCounterWidget({ markdown }), markdown, sourceRange),
   },
   {
     name: "track",
     text: "`boxes: 1/4`",
-    create: (originalNode: any, originalText: string) =>
-      new TrackWidget({ originalNode, originalText, highlight: true }),
+    create: (sourceRange: any, markdown: string) =>
+      liveWidget(
+        new TrackWidget({ markdown, markEveryFifth: true }),
+        markdown,
+        sourceRange,
+      ),
   },
   {
     name: "clock",
     text: "`clock: 1/4`",
-    create: (originalNode: any, originalText: string) =>
-      new ClockWidget({ originalNode, originalText }),
+    create: (sourceRange: any, markdown: string) =>
+      liveWidget(new ClockWidget({ markdown }), markdown, sourceRange),
   },
   {
     name: "spacer",
     text: "` `",
-    create: (originalNode: any, originalText: string) =>
-      new SpaceWidget({
-        originalNode,
-        originalText,
+    create: (sourceRange: any, markdown: string) =>
+      new LivePreviewTabStop({
+        range: sourceRange,
+        markdown,
         initialWidth: 0,
         updateInitialWidth: () => undefined,
       }),
@@ -55,29 +79,32 @@ const liveWidgetFactories = [
 
 describe("live preview widget wrappers", () => {
   it.each(liveWidgetFactories)(
-    "reuses an unchanged $name widget and updates its node",
+    "reuses an unchanged $name widget and updates its range",
     ({ text, create }) => {
-      const firstNode = node(0, 3);
-      const nextNode = node(5, 8);
-      const current = create(firstNode, text);
-      const same = create(nextNode, text);
+      const firstRange = range(0, 3);
+      const nextRange = range(5, 8);
+      const current = create(firstRange, text);
+      const same = create(nextRange, text);
 
       expect(current.eq(same as any)).toBe(true);
-      expect(current.node).toBe(nextNode);
+      expect(current.range).toBe(nextRange);
     },
   );
 
   it("treats a changed progress highlight setting as a changed track widget", () => {
-    const current = new TrackWidget({
-      originalNode: node(0, 12),
-      originalText: "`boxes: 1/4`",
-      highlight: true,
-    });
-    const next = new TrackWidget({
-      originalNode: node(0, 12),
-      originalText: "`boxes: 1/4`",
-      highlight: false,
-    });
+    const markdown = "`boxes: 1/4`";
+    const current = liveWidget(
+      new TrackWidget({ markdown, markEveryFifth: true }),
+      markdown,
+      range(0, 12),
+      true,
+    );
+    const next = liveWidget(
+      new TrackWidget({ markdown, markEveryFifth: false }),
+      markdown,
+      range(0, 12),
+      false,
+    );
 
     expect(current.eq(next)).toBe(false);
   });
@@ -87,13 +114,11 @@ describe("live preview widget wrappers", () => {
       state: { doc: Text.of(["`1`"]) },
       dispatch: vi.fn(),
     } as any;
-    const counter = new CountWidget({
-      originalNode: node(0, 3),
-      originalText: "`1`",
-    });
+    const counter = new CounterWidget({ markdown: "`1`" });
+    const widget = liveWidget(counter, "`1`", range(0, 3));
 
-    counter.base.value = 2;
-    counter.updateDoc(view);
+    counter.value = 2;
+    widget.saveToDocument(view);
 
     expect(view.dispatch).toHaveBeenCalledWith({
       changes: [{ from: 0, to: 3, insert: "`2`" }],
@@ -105,12 +130,13 @@ describe("live preview widget wrappers", () => {
       state: { doc: Text.of(["`1`"]) },
       dispatch: vi.fn(),
     } as any;
-    const counter = new CountWidget({
-      originalNode: node(0, 3),
-      originalText: "`1`",
-    });
+    const widget = liveWidget(
+      new CounterWidget({ markdown: "`1`" }),
+      "`1`",
+      range(0, 3),
+    );
 
-    const dom = counter.toDOM(view);
+    const dom = widget.toDOM(view);
     (dom.querySelectorAll("button")[1] as HTMLButtonElement).click();
 
     expect(view.dispatch).toHaveBeenCalledWith({

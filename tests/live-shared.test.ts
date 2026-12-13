@@ -1,11 +1,11 @@
 import { Text } from "@codemirror/state";
 import { describe, expect, it, vi } from "vitest";
 import {
-  focusOnNode,
+  revealMarkdown,
   getInlineCodeSpan,
   isInlineCodeNode,
   replaceInlineCode,
-} from "../src/inline/live/shared";
+} from "../src/inline/live/inline-code";
 
 describe("live preview inline-code helpers", () => {
   it.each(["inline-code", "InlineCode", "Block_inline-code", "InlineCodeMark"])(
@@ -61,7 +61,7 @@ describe("live preview inline-code helpers", () => {
   it("focuses the end of a source node immediately and after the transition delay", () => {
     vi.useFakeTimers();
     const view = { dispatch: vi.fn() } as any;
-    focusOnNode(view, { to: 12 } as any);
+    revealMarkdown(view, { to: 12 } as any);
 
     expect(view.dispatch).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(33);

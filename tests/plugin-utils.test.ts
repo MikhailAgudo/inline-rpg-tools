@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { getWidgetLines } from "../src/inline/base/utils";
-import { replaceInFile } from "../src/utils/plugin";
+import { getWidgetLines } from "../src/inline/read/source-lines";
+import { replaceInFile } from "../src/utils/replace-in-file";
 
 describe("replaceInFile", () => {
   const replace = (options: {

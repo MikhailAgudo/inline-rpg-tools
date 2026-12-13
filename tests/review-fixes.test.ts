@@ -1,20 +1,20 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { TFile } from "obsidian";
 import {
-  ClockWidgetBase,
+  ClockWidget,
   DICE_REGEX,
-  DiceWidgetBase,
-  TrackWidgetBase,
+  DiceWidget,
+  TrackWidget,
   WidthCache,
-} from "../src/inline/base";
-import { getWidgetLines } from "../src/inline/base/utils";
-import { soloToolkitPostprocessor } from "../src/inline/read";
+} from "../src/inline/widgets";
+import { getWidgetLines } from "../src/inline/read/source-lines";
+import { createReadingViewPostProcessor } from "../src/inline/read";
 import {
   MAX_DICE_QUANTITY,
   parseDiceFormula,
   rollDiceFormula,
-} from "../src/utils/formula";
-import { replaceInFile } from "../src/utils/plugin";
+} from "../src/utils/dice-formula";
+import { replaceInFile } from "../src/utils/replace-in-file";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -30,7 +30,7 @@ describe("fair final dice roll", () => {
     vi.useFakeTimers();
     // Every roll lands on face 7 of a d20, including the final one
     vi.spyOn(Math, "random").mockReturnValue(6.5 / 20);
-    const dice = new DiceWidgetBase({ originalText: "`d20: 7`" });
+    const dice = new DiceWidget({ markdown: "`d20: 7`" });
     const onChange = vi.fn();
     dice.generateDOM({ onChange });
 
@@ -44,7 +44,7 @@ describe("fair final dice roll", () => {
   it("ends on the final roll after the animation frames", async () => {
     vi.useFakeTimers();
     const random = vi.spyOn(Math, "random").mockReturnValue(0.5);
-    const dice = new DiceWidgetBase({ originalText: "`d6`" });
+    const dice = new DiceWidget({ markdown: "`d6`" });
     dice.generateDOM({});
 
     dice.valueEl.onclick?.(new MouseEvent("click"));
@@ -59,8 +59,8 @@ describe("fair final dice roll", () => {
   it("lets two dice roll at the same time", async () => {
     vi.useFakeTimers();
     vi.spyOn(Math, "random").mockReturnValue(0.5);
-    const first = new DiceWidgetBase({ originalText: "`d6`" });
-    const second = new DiceWidgetBase({ originalText: "`d6`" });
+    const first = new DiceWidget({ markdown: "`d6`" });
+    const second = new DiceWidget({ markdown: "`d6`" });
     const firstChange = vi.fn();
     const secondChange = vi.fn();
     first.generateDOM({ onChange: firstChange });
@@ -101,9 +101,9 @@ describe("dice pool limits", () => {
 
 describe("size decrease", () => {
   it.each([
-    ["dice", () => new DiceWidgetBase({ originalText: "`d6`" }), 10],
-    ["track", () => new TrackWidgetBase({ originalText: "`boxes:1/4`", highlight: false }), 16],
-    ["clock", () => new ClockWidgetBase({ originalText: "`clock:1/4`" }), 10],
+    ["dice", () => new DiceWidget({ markdown: "`d6`" }), 10],
+    ["track", () => new TrackWidget({ markdown: "`boxes:1/4`", markEveryFifth: false }), 16],
+    ["clock", () => new ClockWidget({ markdown: "`clock:1/4`" }), 10],
   ])("never shrinks a %s below its minimum size", (_name, create, min) => {
     const widget = create() as any;
     const onChange = vi.fn();
@@ -116,7 +116,7 @@ describe("size decrease", () => {
     }
 
     expect(widget.size).toBe(min);
-    expect(widget.getText("`")).not.toContain(",-");
+    expect(widget.toMarkdown("`")).not.toContain(",-");
   });
 });
 
@@ -252,7 +252,7 @@ describe("reading view line lookup", () => {
       content = update(content);
     });
     const plugin = {
-      settings: { inlineCounters: true },
+      settings: { inlineEnabled: true },
       app: {
         vault: { getAbstractFileByPath: () => new TFile("embedded.md"), process },
         workspace: {
@@ -263,7 +263,7 @@ describe("reading view line lookup", () => {
     const container = document.createElement("p");
     container.innerHTML = "<code>3</code>";
 
-    soloToolkitPostprocessor(plugin)(container, {
+    createReadingViewPostProcessor(plugin)(container, {
       sourcePath: "embedded.md",
       getSectionInfo: () => null,
     } as any);
@@ -278,13 +278,13 @@ describe("reading view line lookup", () => {
 
   it("skips fenced code blocks", () => {
     const plugin = {
-      settings: { inlineCounters: true },
+      settings: { inlineEnabled: true },
       app: { vault: { getAbstractFileByPath: () => new TFile("n.md") } },
     } as any;
     const container = document.createElement("div");
     container.innerHTML = "<pre><code>3</code></pre>";
 
-    soloToolkitPostprocessor(plugin)(container, {
+    createReadingViewPostProcessor(plugin)(container, {
       sourcePath: "n.md",
       getSectionInfo: () => ({ lineStart: 0, lineEnd: 2 }),
     } as any);

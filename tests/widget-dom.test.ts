@@ -1,12 +1,12 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  ClockWidgetBase,
-  CountLimitWidgetBase,
-  CountWidgetBase,
-  DiceWidgetBase,
-  SpaceWidgetBase,
-  TrackWidgetBase,
-} from "../src/inline/base";
+  ClockWidget,
+  LimitedCounterWidget,
+  CounterWidget,
+  DiceWidget,
+  TabStopWidget,
+  TrackWidget,
+} from "../src/inline/widgets";
 
 type MockMenuItem = {
   title: string;
@@ -43,7 +43,7 @@ afterEach(() => {
 
 describe("counter DOM interactions", () => {
   it("applies normal, shifted, and context-menu counter changes", () => {
-    const counter = new CountWidgetBase({ originalText: "`5`" });
+    const counter = new CounterWidget({ markdown: "`5`" });
     const onChange = vi.fn();
     counter.generateDOM({ onChange });
 
@@ -57,7 +57,7 @@ describe("counter DOM interactions", () => {
   });
 
   it("enforces a counter maximum and supports conversion through its menu", () => {
-    const counter = new CountLimitWidgetBase({ originalText: "`3/5`" });
+    const counter = new LimitedCounterWidget({ markdown: "`3/5`" });
     const onChange = vi.fn();
     counter.generateDOM({ onChange });
 
@@ -70,16 +70,16 @@ describe("counter DOM interactions", () => {
 
     fire(counter.valueEl.oncontextmenu);
     menuItem("Make clock").click?.(new MouseEvent("click"));
-    expect(counter.getText("`")).toBe("`clock: 4/4`");
+    expect(counter.toMarkdown("`")).toBe("`clock: 4/4`");
     expect(onChange).toHaveBeenCalledTimes(3);
   });
 });
 
 describe("progress widget DOM interactions", () => {
   it("renders track segments and fills or clears through segment clicks", () => {
-    const track = new TrackWidgetBase({
-      originalText: "`boxes: 2/4`",
-      highlight: true,
+    const track = new TrackWidget({
+      markdown: "`boxes: 2/4`",
+      markEveryFifth: true,
     });
     const onChange = vi.fn();
     track.generateDOM({ onChange });
@@ -106,7 +106,7 @@ describe("progress widget DOM interactions", () => {
   });
 
   it("renders a clock face and advances or subtracts segments", () => {
-    const clock = new ClockWidgetBase({ originalText: "`clock: 1/4`" });
+    const clock = new ClockWidget({ markdown: "`clock: 1/4`" });
     const onChange = vi.fn();
     clock.generateDOM({ onChange });
 
@@ -120,7 +120,7 @@ describe("progress widget DOM interactions", () => {
   });
 
   it("applies clock context-menu actions for values, color, size, and edit", () => {
-    const clock = new ClockWidgetBase({ originalText: "`clock,red,40: 2/6`" });
+    const clock = new ClockWidget({ markdown: "`clock,red,40: 2/6`" });
     const onChange = vi.fn();
     const onFocus = vi.fn();
     clock.generateDOM({ onChange, onFocus });
@@ -158,9 +158,9 @@ describe("progress widget DOM interactions", () => {
   });
 
   it("applies track context-menu actions for values, color, size, shape, and edit", () => {
-    const track = new TrackWidgetBase({
-      originalText: "`circles: 1/4`",
-      highlight: true,
+    const track = new TrackWidget({
+      markdown: "`circles: 1/4`",
+      markEveryFifth: true,
     });
     const onChange = vi.fn();
     const onFocus = vi.fn();
@@ -214,7 +214,7 @@ describe("dice DOM interactions", () => {
       () => outcomes[rollIndex++ % outcomes.length],
     );
 
-    const dice = new DiceWidgetBase({ originalText: "`d6: 1`" });
+    const dice = new DiceWidget({ markdown: "`d6: 1`" });
     const onChange = vi.fn();
     dice.generateDOM({ onChange });
 
@@ -227,7 +227,7 @@ describe("dice DOM interactions", () => {
   });
 
   it("updates a color through the context menu and toggles the lock", () => {
-    const dice = new DiceWidgetBase({ originalText: "`d20`" });
+    const dice = new DiceWidget({ markdown: "`d20`" });
     const onChange = vi.fn();
     dice.generateDOM({ onChange });
 
@@ -238,7 +238,7 @@ describe("dice DOM interactions", () => {
 
     dice.el.oncontextmenu?.(new MouseEvent("contextmenu"));
     menuItem("Lock").click?.(new MouseEvent("click"));
-    expect(dice.disabled).toBe(true);
+    expect(dice.lockedInMarkdown).toBe(true);
     expect(dice.el.classList.contains("srt-dice-disabled")).toBe(true);
     expect(onChange).toHaveBeenCalledTimes(2);
   });
@@ -261,7 +261,7 @@ describe("dice DOM interactions", () => {
     [30, 10],
     [100, 4],
   ])("generates a %i-sided die outline with %i vertices", (sides, vertices) => {
-    const dice = new DiceWidgetBase({ originalText: `\`d${sides}: 1\`` });
+    const dice = new DiceWidget({ markdown: `\`d${sides}: 1\`` });
     dice.generateDOM({});
 
     const path = dice.svgEl.querySelector("path");
@@ -274,8 +274,8 @@ describe("dice DOM interactions", () => {
   });
 
   it("uses distinct inset geometry for d10 and d100 outlines", () => {
-    const d10 = new DiceWidgetBase({ originalText: "`d10: 1`" });
-    const d100 = new DiceWidgetBase({ originalText: "`d100: 1`" });
+    const d10 = new DiceWidget({ markdown: "`d10: 1`" });
+    const d100 = new DiceWidget({ markdown: "`d100: 1`" });
     d10.generateDOM({});
     d100.generateDOM({});
 
@@ -285,7 +285,7 @@ describe("dice DOM interactions", () => {
   });
 
   it("generates a four-vertex outline for Fudge dice", () => {
-    const dice = new DiceWidgetBase({ originalText: "`dF: -1`" });
+    const dice = new DiceWidget({ markdown: "`dF: -1`" });
     dice.generateDOM({});
 
     const pathData = dice.svgEl.querySelector("path")?.getAttribute("d") ?? "";
@@ -299,7 +299,7 @@ describe("dice DOM interactions", () => {
     [-2, "-2"],
     [2, "+2"],
   ])("formats a Fudge die value of %i as %j", (value, label) => {
-    const dice = new DiceWidgetBase({ originalText: `\`dF: ${value}\`` });
+    const dice = new DiceWidget({ markdown: `\`dF: ${value}\`` });
     dice.generateDOM({});
 
     expect(dice.valueEl.innerText).toBe(label);
@@ -316,8 +316,8 @@ describe("dice DOM interactions", () => {
       () => outcomes[index++ % outcomes.length],
     );
 
-    const dice = new DiceWidgetBase({
-      originalText: `\`2d6/${mode}+2: 1\``,
+    const dice = new DiceWidget({
+      markdown: `\`2d6/${mode}+2: 1\``,
     });
     const onChange = vi.fn();
     dice.generateDOM({ onChange });
@@ -330,7 +330,7 @@ describe("dice DOM interactions", () => {
   });
 
   it("renders and focuses the explicit dice label", () => {
-    const dice = new DiceWidgetBase({ originalText: "`2d6+3,show: 7`" });
+    const dice = new DiceWidget({ markdown: "`2d6+3,show: 7`" });
     const onFocus = vi.fn();
     dice.generateDOM({ onFocus });
 
@@ -347,8 +347,8 @@ describe("spacer DOM behavior", () => {
   it("retries until the spacer has a layout position, then saves its width", async () => {
     vi.useFakeTimers();
     const saved: number[] = [];
-    const space = new SpaceWidgetBase({
-      originalText: "`   `",
+    const space = new TabStopWidget({
+      markdown: "`   `",
       initialWidth: 0,
       updateInitialWidth: (width) => saved.push(width),
     });
@@ -369,8 +369,8 @@ describe("spacer DOM behavior", () => {
   it("uses the fallback width after all layout retries return zero", async () => {
     vi.useFakeTimers();
     const saved: number[] = [];
-    const space = new SpaceWidgetBase({
-      originalText: "`  `",
+    const space = new TabStopWidget({
+      markdown: "`  `",
       initialWidth: 0,
       updateInitialWidth: (width) => saved.push(width),
     });
@@ -392,12 +392,12 @@ describe("spacer DOM behavior", () => {
     (HTMLElement.prototype as any).onNodeInserted = onNodeInserted;
 
     const saved: number[] = [];
-    const space = new SpaceWidgetBase({
-      originalText: "` `",
+    const space = new TabStopWidget({
+      markdown: "` `",
       initialWidth: 0,
       updateInitialWidth: (width) => saved.push(width),
     });
-    space.generateDOM({ observe: true });
+    space.generateDOM({ measureWhenInserted: true });
     Object.defineProperty(space.el, "offsetLeft", {
       configurable: true,
       get: () => 6,
