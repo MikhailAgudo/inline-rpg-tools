@@ -11,10 +11,11 @@ import {
   isInlineKindEnabled,
   isInlineLocked,
 } from "../../settings";
+import { WidthCache } from "../base";
 
 // Reading view inline elements
 export const soloToolkitPostprocessor = (plugin: Plugin) => {
-  const spaceStore: Record<string, number> = {};
+  const spaceStore = new WidthCache<string>();
 
   return (element: HTMLElement, ctx: MarkdownPostProcessorContext) => {
     const settings = plugin.settings;
@@ -51,7 +52,9 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
 
     for (let i = 0; i < nodeList.length; i++) {
       const node = nodeList[i];
-      const mdText = `\`${node.innerText}\``;
+      // Code blocks are not inline elements
+      if (node.parentElement?.tagName === "PRE") continue;
+      const mdText = `\`${node.textContent ?? ""}\``;
 
       // `d20`
       if (
@@ -68,10 +71,8 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           locked,
         });
         node.replaceWith(widget.toDOM());
-      }
-
-      // `3`
-      if (
+      } else if (
+        // `3`
         COUNT_REGEX.test(mdText) &&
         isInlineKindEnabled(settings, "count")
       ) {
@@ -85,10 +86,8 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           locked,
         });
         node.replaceWith(widget.toDOM());
-      }
-
-      // `1/6`
-      if (
+      } else if (
+        // `1/6`
         COUNT_LIMIT_REGEX.test(mdText) &&
         isInlineKindEnabled(settings, "count")
       ) {
@@ -102,10 +101,8 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           locked,
         });
         node.replaceWith(widget.toDOM());
-      }
-
-      // `boxes:1/10`
-      if (
+      } else if (
+        // `boxes:1/10`
         TRACK_REGEX.test(mdText) &&
         isInlineKindEnabled(settings, "track")
       ) {
@@ -120,10 +117,8 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           locked,
         });
         node.replaceWith(widget.toDOM());
-      }
-
-      // `clock:1/6` / `smclock: 1/6`
-      if (
+      } else if (
+        // `clock:1/6` / `smclock: 1/6`
         CLOCK_REGEX.test(mdText) &&
         isInlineKindEnabled(settings, "clock")
       ) {
@@ -137,10 +132,8 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
           locked,
         });
         node.replaceWith(widget.toDOM());
-      }
-
-      // ` `
-      if (
+      } else if (
+        // ` `
         SPACE_REGEX.test(mdText) &&
         isInlineKindEnabled(settings, "space")
       ) {
@@ -149,9 +142,9 @@ export const soloToolkitPostprocessor = (plugin: Plugin) => {
         }.${lineStart}.${lineEnd}.${indexMap.space++}`;
         const widget = new SpaceWidget({
           originalText: mdText,
-          initialWidth: spaceStore[thisWidgetIndex] || 0,
+          initialWidth: spaceStore.get(thisWidgetIndex) || 0,
           updateInitialWidth: (width: number) => {
-            spaceStore[thisWidgetIndex] = width;
+            spaceStore.set(thisWidgetIndex, width);
           },
         });
         node.replaceWith(widget.toDOM());

@@ -1,4 +1,4 @@
-import { App, Editor, MarkdownView } from "obsidian";
+import { App, Editor, MarkdownView, TFile } from "obsidian";
 import { EditorView } from "@codemirror/view";
 
 type EditorWithPosAtMouse = Editor & {
@@ -62,16 +62,25 @@ const findParentWidgetLines = ({
   app,
   event,
   el,
+  file,
 }: {
   app: App;
   event: MouseEvent;
   el?: HTMLElement;
+  file?: TFile;
 }): [number, number] => {
   let lineStart = -1;
   let lineEnd = -1;
 
   const view = app.workspace.getActiveViewOfType(MarkdownView);
   if (!view) return [lineStart, lineEnd];
+
+  // The active editor's lines only describe the widget's note when they are
+  // the same note. Embeds, hover previews and canvas cards render another
+  // note, so leave the lines unknown and let the caller search that note.
+  if (view.file && file && view.file.path !== file.path) {
+    return [lineStart, lineEnd];
+  }
 
   const target = (event?.target as HTMLElement | undefined) || el;
   const calloutEl = target?.closest?.(".callout") as HTMLElement | null;
@@ -84,6 +93,12 @@ const findParentWidgetLines = ({
   const cm =
     (view.editor as EditorWithPosAtMouse)?.cm ||
     (target ? EditorView.findFromDOM(target) : undefined);
+
+  // In Reading view the widget is not inside the editor, so the editor's
+  // position mapping and mouse position would point at unrelated lines.
+  if (cm?.dom && target && !cm.dom.contains(target)) {
+    return [lineStart, lineEnd];
+  }
 
   // 1. Precise CodeMirror DOM mapping for callouts and blockquotes in Live Preview
   if (cm && calloutEl) {
@@ -151,6 +166,7 @@ export const getWidgetLines = (
     lineStart: number;
     lineEnd: number;
     app: App;
+    file?: TFile;
     base?: { el?: HTMLElement };
   },
   event: MouseEvent,
@@ -163,6 +179,7 @@ export const getWidgetLines = (
       app: widget.app,
       event,
       el: widget.base?.el,
+      file: widget.file,
     });
   } else {
     return [widget.lineStart, widget.lineEnd];

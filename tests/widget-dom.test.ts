@@ -383,20 +383,13 @@ describe("spacer DOM behavior", () => {
     expect(saved).toEqual([50]);
   });
 
-  it("retries when observed space DOM is attached to the document", () => {
-    let onMutation: MutationCallback | undefined;
-    const observe = vi.fn();
-    const disconnect = vi.fn();
-    vi.stubGlobal(
-      "MutationObserver",
-      class {
-        constructor(callback: MutationCallback) {
-          onMutation = callback;
-        }
-        observe = observe;
-        disconnect = disconnect;
-      },
-    );
+  it("measures observed space DOM once it is attached to the document", () => {
+    let onInserted: (() => void) | undefined;
+    const onNodeInserted = vi.fn((listener: () => void, once?: boolean) => {
+      onInserted = listener;
+      return () => undefined;
+    });
+    (HTMLElement.prototype as any).onNodeInserted = onNodeInserted;
 
     const saved: number[] = [];
     const space = new SpaceWidgetBase({
@@ -410,19 +403,14 @@ describe("spacer DOM behavior", () => {
       get: () => 6,
     });
 
-    expect(observe).toHaveBeenCalledWith(
-      document,
-      expect.objectContaining({ childList: true, subtree: true }),
-    );
-    onMutation?.([], {} as MutationObserver);
-    expect(disconnect).not.toHaveBeenCalled();
+    expect(onNodeInserted).toHaveBeenCalledWith(expect.any(Function), true);
 
     document.body.appendChild(space.el);
-    onMutation?.([], {} as MutationObserver);
+    onInserted?.();
 
     expect(space.width).toBe(24);
     expect(saved).toEqual([24]);
-    expect(disconnect).toHaveBeenCalledTimes(1);
+    delete (HTMLElement.prototype as any).onNodeInserted;
     space.el.remove();
   });
 });

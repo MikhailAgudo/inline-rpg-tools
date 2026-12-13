@@ -2,7 +2,7 @@
  * Dice formula parsing and evaluation.
  *
  * Supported syntax (whitespace allowed around `+`, `-` and comparison signs):
- *   NdS            roll N dice with S sides (N defaults to 1), S may be `F` (Fudge)
+ *   NdS            roll N dice with S sides (N defaults to 1, at most 999), S may be `F` (Fudge)
  *   NdS/a, NdS/d   advantage / disadvantage (take highest / lowest die)
  *   NdSkhX         keep highest X dice
  *   NdSklX         keep lowest X dice
@@ -17,13 +17,15 @@
  */
 
 export const MAX_EXPLOSIONS = 100;
+/** Most dice a single term may roll (`999d6`); larger pools freeze the UI */
+export const MAX_DICE_QUANTITY = 999;
 
 export const PASS = "Pass";
 export const FAIL = "Fail";
 
 // Regex source fragments (no capture groups so they can be freely composed)
 export const DICE_TERM_SOURCE =
-  "(?:\\d+)?d(?:[1-9]\\d*|F)(?:!\\d*)?(?:[kd][hl]\\d+)?(?:s[ab]-?\\d+)?(?:\\/[ad])?";
+  "(?:\\d{1,3})?d(?:[1-9]\\d*|F)(?:!\\d*)?(?:[kd][hl]\\d+)?(?:s[ab]-?\\d+)?(?:\\/[ad])?";
 export const CONST_TERM_SOURCE = "\\d+";
 const TERM_SOURCE = `(?:${DICE_TERM_SOURCE}|${CONST_TERM_SOURCE})`;
 const SIGN_SOURCE = "\\s*[+-]\\s*";
@@ -130,10 +132,12 @@ export const parseDiceFormula = (text: string): DiceFormula | null => {
       terms.push({ kind: "const", sign, value: parseInt(match[5]) });
     } else {
       const fudge = match[3] === "F";
+      const quantity = match[2] ? parseInt(match[2]) : 1;
+      if (quantity > MAX_DICE_QUANTITY) return null;
       const term: DiceTerm = {
         kind: "dice",
         sign,
-        quantity: match[2] ? parseInt(match[2]) : 1,
+        quantity,
         fudge,
         min: fudge ? -1 : 1,
         max: fudge ? 1 : parseInt(match[3]),
@@ -200,7 +204,8 @@ export const rollDiceTerm = (
     let value = rollDie(term.min, term.max);
     values.push(value);
 
-    if (term.explode !== null && !term.fudge && term.max >= 1) {
+    // A die whose only face is its maximum (`d1!`) would always explode
+    if (term.explode !== null && !term.fudge && term.max > term.min) {
       let explosions = 0;
       while (value === term.max && explosions < term.explode) {
         value = rollDie(term.min, term.max);
@@ -220,10 +225,11 @@ export const rollDiceTerm = (
   }
 
   let total: number;
+  // reduce instead of Math.max(...values): spreading a large pool overflows the stack
   if (term.advantage === "a" && values.length) {
-    total = Math.max(...values);
+    total = values.reduce((best, value) => (value > best ? value : best));
   } else if (term.advantage === "d" && values.length) {
-    total = Math.min(...values);
+    total = values.reduce((best, value) => (value < best ? value : best));
   } else {
     total = values.reduce((sum, value) => sum + value, 0);
   }

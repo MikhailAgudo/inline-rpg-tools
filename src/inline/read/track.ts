@@ -16,6 +16,8 @@ export class TrackWidget {
   lineStart: number;
   lineEnd: number;
   index: number;
+  /** The element's markdown as last rendered or saved, to find it in the note */
+  text: string;
 
   constructor(opts: {
     app: App;
@@ -34,19 +36,27 @@ export class TrackWidget {
     this.lineStart = opts.lineStart;
     this.lineEnd = opts.lineEnd;
     this.index = opts.index;
+    this.text = opts.originalText;
   }
 
   updateDoc(event: MouseEvent) {
     const [lineStart, lineEnd] = getWidgetLines(this, event);
+    const previousText = this.text;
+    const newValue = this.base.getText("`");
+    // Track the new text right away so a quick second click still finds it
+    this.text = newValue;
 
-    replaceInFile({
+    void replaceInFile({
       vault: this.app.vault,
       file: this.file,
       regex: TRACK_REGEX_G,
       lineStart,
       lineEnd,
-      newValue: this.base.getText("`"),
+      newValue,
       replaceIndex: this.index,
+      expectedText: previousText,
+    }).then((replaced) => {
+      if (!replaced && this.text === newValue) this.text = previousText;
     });
   }
 

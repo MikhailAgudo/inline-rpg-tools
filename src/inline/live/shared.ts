@@ -129,6 +129,9 @@ export const focusOnNode = (view: EditorView, node: SyntaxNode) => {
   //        while this.node.to - 1 results in: `|1`
   //        thus a timeout fix :(
   setTimeout(() => {
+    // The editor may have been closed or the note shortened in the meantime
+    if (view.dom && !view.dom.isConnected) return;
+    if (view.state && pos > view.state.doc.length) return;
     view.dispatch({
       selection: { anchor: pos, head: pos },
     });

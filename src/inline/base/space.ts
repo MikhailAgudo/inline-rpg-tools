@@ -10,6 +10,30 @@ interface SpaceOptions {
   observe?: boolean;
 }
 
+/** Remembered spacer widths, capped so edits and scrolling can't grow it forever */
+export class WidthCache<K> {
+  private widths = new Map<K, number>();
+
+  constructor(private readonly limit = 500) {}
+
+  get(key: K): number | undefined {
+    return this.widths.get(key);
+  }
+
+  set(key: K, width: number) {
+    this.widths.delete(key);
+    this.widths.set(key, width);
+    if (this.widths.size > this.limit) {
+      const oldest = this.widths.keys().next().value as K;
+      this.widths.delete(oldest);
+    }
+  }
+
+  get size(): number {
+    return this.widths.size;
+  }
+}
+
 export class SpaceWidgetBase implements BaseWidget {
   size: number;
   width: number = 0;
@@ -84,18 +108,15 @@ export class SpaceWidgetBase implements BaseWidget {
     };
 
     if (observe) {
-      const observer = new MutationObserver(() => {
-        if (document.contains(this.el)) {
-          this.updateWidth(RETRY_COUNT);
-          observer.disconnect();
-        }
-      });
-      observer.observe(document, {
-        attributes: false,
-        childList: true,
-        characterData: false,
-        subtree: true,
-      });
+      // Measure once the element is attached. Obsidian's onNodeInserted
+      // listens for this element only, works in popout windows and cleans up
+      // after itself, unlike a document-wide MutationObserver.
+      const el = this.el as HTMLElement & {
+        onNodeInserted?: (listener: () => void, once?: boolean) => () => void;
+      };
+      if (typeof el.onNodeInserted === "function") {
+        el.onNodeInserted(() => this.updateWidth(RETRY_COUNT), true);
+      }
     }
   }
 }

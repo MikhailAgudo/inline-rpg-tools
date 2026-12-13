@@ -22,6 +22,7 @@ import { TrackWidget, TRACK_REGEX } from "./track";
 import { ClockWidget, CLOCK_REGEX } from "./clock";
 import { DiceWidget, DICE_REGEX } from "./dice";
 import { SpaceWidget, SPACE_REGEX } from "./space";
+import { WidthCache } from "../base";
 import { getInlineCodeSpan, isInlineCodeNode } from "./shared";
 import Plugin from "../../main";
 import {
@@ -63,12 +64,14 @@ class TrackPlugin implements PluginValue {
   lastSelection?: EditorSelection;
   lastHighlight?: boolean;
   lastSettings?: string;
+  lastTree?: ReturnType<typeof syntaxTree>;
   cacheValid = false;
-  spaceStore: Record<string, number> = {};
-  spaceStoreIndex: Record<number, number> = {};
+  spaceStore = new WidthCache<string>();
+  spaceStoreIndex = new WidthCache<number>();
 
   constructor(view: EditorView) {
     if (!isInlineEnabled(pluginRef?.settings)) return;
+    if (!view.state.field(editorLivePreviewField, false)) return;
     this.rebuildDecorations(
       view,
       pluginRef?.settings?.inlineProgressHighlight ?? true,
@@ -93,6 +96,7 @@ class TrackPlugin implements PluginValue {
       !this.cacheValid ||
       update.docChanged ||
       update.viewportChanged ||
+      this.syntaxTreeAdvanced(update) ||
       highlight !== this.lastHighlight ||
       inlineSettingsSignature(pluginRef?.settings) !== this.lastSettings;
 
@@ -110,6 +114,17 @@ class TrackPlugin implements PluginValue {
   }
 
   destroy() {}
+
+  /**
+   * Long notes are parsed in the background, and the parser reports progress
+   * through effect-only transactions. Rebuild when the tree has changed so
+   * widgets in newly parsed ranges appear without waiting for an edit.
+   * Plain selection updates carry no effects and never touch the tree.
+   */
+  private syntaxTreeAdvanced(update: ViewUpdate): boolean {
+    if (!update.transactions.some((tr) => tr.effects.length > 0)) return false;
+    return syntaxTree(update.state) !== this.lastTree;
+  }
 
   private rebuildDecorations(view: EditorView, highlight: boolean) {
     const candidates = this.collectCandidates(view);
@@ -143,11 +158,13 @@ class TrackPlugin implements PluginValue {
   private collectCandidates(view: EditorView): Candidate[] {
     const candidates: Candidate[] = [];
     const seenSpans = new Set<string>();
+    const tree = syntaxTree(view.state);
+    this.lastTree = tree;
 
     // Keep the shared node-name/span helpers here so nested blocks such as
     // callouts, lists, and blockquotes follow the same discovery path.
     for (const { from, to } of view.visibleRanges) {
-      syntaxTree(view.state).iterate({
+      tree.iterate({
         from,
         to,
         enter: (node) => {
@@ -248,10 +265,12 @@ class TrackPlugin implements PluginValue {
           originalNode: node,
           originalText: text,
           initialWidth:
-            this.spaceStore[meta] || this.spaceStoreIndex[widgetIndex] || 0,
+            this.spaceStore.get(meta) ||
+            this.spaceStoreIndex.get(widgetIndex) ||
+            0,
           updateInitialWidth: (width: number) => {
-            this.spaceStore[meta] = width;
-            this.spaceStoreIndex[widgetIndex] = width;
+            this.spaceStore.set(meta, width);
+            this.spaceStoreIndex.set(widgetIndex, width);
           },
         });
       default: {

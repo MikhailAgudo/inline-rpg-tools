@@ -31,8 +31,6 @@ const SIZE_SMALL = 26;
 const SIZE_LARGE = 44;
 const MAX_REROLL_ATTEMPTS = 10;
 
-let rollLock = false;
-
 const parseResultValue = (text: string): number | string => {
   const trimmed = text.trim();
   if (/^[+-]?\d+$/.test(trimmed)) return parseInt(trimmed);
@@ -194,11 +192,17 @@ export class DiceWidgetBase implements BaseWidget {
     }
   }
 
-  private roll() {
+  /**
+   * Roll the formula. Animation frames avoid showing the same number twice in
+   * a row so the die visibly "tumbles"; the final roll is a single fair roll
+   * and may repeat the previous result.
+   */
+  private roll(final = true) {
     const previous = this.value;
     let result = rollDiceFormula(this.formula);
     for (
       let attempt = 1;
+      !final &&
       attempt < MAX_REROLL_ATTEMPTS &&
       typeof previous === "number" &&
       result.value === previous;
@@ -445,15 +449,8 @@ export class DiceWidgetBase implements BaseWidget {
       createMenu([
         {
           title: "Roll",
-          disabled: this.isLocked,
-          onClick: (event) => {
-            if (this.isLocked) return;
-            rollLock = true;
-            setTimeout(() => reroll(event), rollIntervals[i]);
-            setTimeout(() => {
-              rollLock = false;
-            }, 320);
-          },
+          disabled: this.isLocked || rolling,
+          onClick: (event) => startRoll(event),
         },
         "-",
         {
@@ -515,7 +512,9 @@ export class DiceWidgetBase implements BaseWidget {
             {
               title: "Decrease",
               onClick: (event) => {
-                this.size -= 8;
+                const size = Math.max(MIN_SIZE, this.size - 8);
+                if (size === this.size) return;
+                this.size = size;
                 onChange?.(event);
               },
             },
@@ -549,35 +548,36 @@ export class DiceWidgetBase implements BaseWidget {
       ]).showAtMouseEvent(event);
     };
 
-    let i = 0;
-    const reroll = (event: MouseEvent) => {
-      this.roll();
+    // Each widget animates on its own; a roll in progress ignores new clicks
+    // until the final result has been written.
+    let rolling = false;
+    const reroll = (event: MouseEvent, frame: number) => {
+      const next = frame + 1;
+      const isFinal = rollIntervals[next] === undefined;
+      this.roll(isFinal);
 
-      i++;
-      if (rollIntervals[i]) {
-        setTimeout(() => reroll(event), rollIntervals[i] * 0.5);
+      if (!isFinal) {
+        setTimeout(() => reroll(event, next), rollIntervals[next] * 0.5);
       } else {
-        i = 0;
+        rolling = false;
         onChange?.(event);
-        rollLock = false;
       }
+    };
+    const startRoll = (event: MouseEvent) => {
+      if (this.isLocked || rolling) return;
+      rolling = true;
+      setTimeout(() => reroll(event, 0), rollIntervals[0]);
     };
     this.valueEl.onclick = (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (this.isLocked) return;
-      if (rollLock) return;
-      rollLock = true;
-      setTimeout(() => reroll(event), rollIntervals[i]);
-      setTimeout(() => {
-        rollLock = false;
-      }, 320);
+      startRoll(event);
     };
 
     this.el.oncontextmenu = (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (rollLock) return;
+      if (rolling) return;
       showMenu(event);
     };
   }

@@ -324,7 +324,9 @@ export class ClockWidgetBase implements BaseWidget {
           {
             title: "Decrease",
             onClick: (event) => {
-              this.size -= 8;
+              const size = Math.max(MIN_SIZE, this.size - 8);
+              if (size === this.size) return;
+              this.size = size;
               onChange?.(event);
             },
           },
