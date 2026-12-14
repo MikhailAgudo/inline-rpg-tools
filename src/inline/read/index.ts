@@ -19,39 +19,54 @@ type PluginHost = {
   settings: Partial<InlineRpgToolsSettings>;
 };
 
+type SectionLines = { lineStart: number; lineEnd: number };
+
 /**
- * The lines (counted from 0) of the note that a rendered section shows,
- * or -1 when Obsidian can't tell.
+ * A function that tells the lines (counted from 0) of the note that a
+ * rendered section shows, or -1 when Obsidian can't tell.
  *
  * The Kanban plugin renders each card on its own and marks it with
  * `data-kanban-source-line-start` and `-end`. The section lines Obsidian
  * reports for a card count from the card's first line, so add that line.
+ * When a card above it is added, moved or grows, Kanban Down updates those
+ * marks without drawing the card again, so they are read each time.
  */
-const findSectionLines = (
+const sectionLinesOf = (
   sectionEl: HTMLElement,
   context: MarkdownPostProcessorContext,
-): { lineStart: number; lineEnd: number } => {
+): (() => SectionLines) => {
   const section = context.getSectionInfo(sectionEl);
 
   const kanbanCard =
     sectionEl.closest<HTMLElement>("[data-kanban-source-line-start]") ??
     sectionEl;
-  const kanbanStart = Number(kanbanCard.dataset.kanbanSourceLineStart);
-  const kanbanEnd = Number(kanbanCard.dataset.kanbanSourceLineEnd);
-  const isInKanbanCard =
-    Number.isFinite(kanbanStart) && Number.isFinite(kanbanEnd);
+  const readKanbanCard = () => {
+    const start = Number(kanbanCard.dataset.kanbanSourceLineStart);
+    const end = Number(kanbanCard.dataset.kanbanSourceLineEnd);
+    return Number.isFinite(start) && Number.isFinite(end)
+      ? { start, end }
+      : null;
+  };
 
-  if (isInKanbanCard) {
-    return {
-      lineStart: kanbanStart + (section?.lineStart ?? 0),
-      lineEnd: kanbanStart + (section?.lineEnd ?? kanbanEnd - kanbanStart),
+  if (readKanbanCard()) {
+    return () => {
+      const card = readKanbanCard();
+      if (!card) {
+        return { lineStart: -1, lineEnd: -1 };
+      }
+
+      return {
+        lineStart: card.start + (section?.lineStart ?? 0),
+        lineEnd: card.start + (section?.lineEnd ?? card.end - card.start),
+      };
     };
   }
 
-  return {
+  const lines = {
     lineStart: section?.lineStart ?? -1,
     lineEnd: section?.lineEnd ?? -1,
   };
+  return () => lines;
 };
 
 /** The function to register with `registerMarkdownPostProcessor` */
@@ -76,7 +91,8 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
       return;
     }
 
-    const { lineStart, lineEnd } = findSectionLines(sectionEl, context);
+    const sectionLines = sectionLinesOf(sectionEl, context);
+    const { lineStart, lineEnd } = sectionLines();
     const widgetSettings = widgetSettingsFrom(settings);
 
     // How many elements of each type came before, so each widget knows
@@ -120,8 +136,7 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
         widget: definition.createWidget(markdown, widgetSettings),
         app: plugin.app,
         file,
-        lineStart,
-        lineEnd,
+        sectionLines,
         index,
         searchRegex: definition.searchRegex,
         markdown,

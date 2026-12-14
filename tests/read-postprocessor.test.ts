@@ -116,4 +116,28 @@ describe("reading-view postprocessor", () => {
       ["top", "one", "two", "three", "row `3` and `8`", "bottom"].join("\n"),
     );
   });
+
+  it("saves to a Kanban card's current lines after the card moved without being drawn again", () => {
+    const before = ["top", "one", "two", "three", "row `3` and `7`", "bottom"];
+    const { plugin, vault, getContent } = makePlugin({ content: before.join("\n") });
+    const container = document.createElement("p");
+    container.dataset.kanbanSourceLineStart = "3";
+    container.dataset.kanbanSourceLineEnd = "4";
+    container.innerHTML = "row <code>3</code> and <code>7</code>";
+    createReadingViewPostProcessor(plugin)(container, makeContext(1, 1) as any);
+
+    // A new two-line card above it pushes it down. Kanban Down only updates
+    // the card's marks; the widgets stay as they were drawn.
+    const after = ["top", "new card", "  more", ...before.slice(1)];
+    vault.process(new TFile("note.md"), () => after.join("\n"));
+    container.dataset.kanbanSourceLineStart = "5";
+    container.dataset.kanbanSourceLineEnd = "6";
+
+    const counters = container.querySelectorAll(".srt-count");
+    (counters[1].querySelectorAll("button")[1] as HTMLButtonElement).click();
+
+    expect(getContent()).toBe(
+      ["top", "new card", "  more", "one", "two", "three", "row `3` and `8`", "bottom"].join("\n"),
+    );
+  });
 });

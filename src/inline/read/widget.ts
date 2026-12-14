@@ -20,9 +20,12 @@ export type ReadingViewWidgetOptions = {
   app: App;
   file: TFile;
 
-  /** First and last line of the element's section, or -1 when unknown */
-  lineStart: number;
-  lineEnd: number;
+  /**
+   * First and last line of the element's section, or -1 when unknown.
+   * Asked each time the widget saves, since a Kanban card's lines can move
+   * while the card stays on screen.
+   */
+  sectionLines: () => { lineStart: number; lineEnd: number };
 
   /** Its place among the elements of its type in the section, from 0 */
   index: number;
@@ -38,23 +41,32 @@ export class ReadingViewWidget {
   widget: InteractiveWidget;
   app: App;
   file: TFile;
-  lineStart: number;
-  lineEnd: number;
   index: number;
   searchRegex: RegExp;
 
   /** The element's markdown as last drawn or saved, to find it in the note */
   markdown: string;
 
+  private sectionLines: () => { lineStart: number; lineEnd: number };
+
   constructor(options: ReadingViewWidgetOptions) {
     this.widget = options.widget;
     this.app = options.app;
     this.file = options.file;
-    this.lineStart = options.lineStart;
-    this.lineEnd = options.lineEnd;
+    this.sectionLines = options.sectionLines;
     this.index = options.index;
     this.searchRegex = options.searchRegex;
     this.markdown = options.markdown;
+  }
+
+  /** First line of the element's section now, or -1 when unknown */
+  get lineStart(): number {
+    return this.sectionLines().lineStart;
+  }
+
+  /** Last line of the element's section now, or -1 when unknown */
+  get lineEnd(): number {
+    return this.sectionLines().lineEnd;
   }
 
   /** The widget's element (also used to find its lines) */
