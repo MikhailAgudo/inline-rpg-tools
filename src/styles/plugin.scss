@@ -206,6 +206,13 @@
     &:hover {
       color: var(--background-primary-alt);
     }
+
+    // The browser lines dice up with the text by the number inside them. A
+    // blank die has no number, so it would sit too high. This invisible
+    // character (a zero-width space) takes the number's place.
+    &.srt-dice-blank::before {
+      content: "\200b";
+    }
   }
 
   &.srt-dice-disabled {

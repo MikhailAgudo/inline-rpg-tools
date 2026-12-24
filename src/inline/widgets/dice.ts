@@ -523,13 +523,18 @@ export class DiceWidget extends InteractiveWidget {
 
   /** Show the latest result on the die and in its tooltip */
   private showResult() {
-    this.valueEl.textContent = this.resultLabel();
+    const label = this.resultLabel();
+    this.valueEl.textContent = label;
 
     // A lone "+" or "-" is drawn larger
     const isSingleFudgeSign =
       this.dieType === "fudge" && (this.value === 1 || this.value === -1);
     this.valueEl.classList.toggle("srt-dice-fudge-single", isSingleFudgeSign);
-    this.valueEl.classList.toggle("srt-dice-blank", this.value === "");
+
+    // A die without visible text: not rolled yet, or a Fudge die showing 0.
+    // The stylesheet uses this class to keep it level with the other dice.
+    const isBlank = label.trim() === "";
+    this.valueEl.classList.toggle("srt-dice-blank", isBlank);
 
     // Classes for the check mark and the cross, so a CSS snippet can color
     // them, for example green and red
