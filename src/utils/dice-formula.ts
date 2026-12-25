@@ -339,6 +339,60 @@ export const rollDiceTerm = (
   };
 };
 
+/** The lowest and highest total that one dice term can roll */
+const diceTermRange = (term: DiceTerm): [number, number] => {
+  // How many dice count towards the total
+  let diceCount = term.quantity;
+
+  if (term.keep) {
+    const { mode, count } = term.keep;
+    const isDrop = mode === "dh" || mode === "dl";
+    const kept = isDrop ? term.quantity - count : count;
+
+    diceCount = Math.max(0, Math.min(kept, term.quantity));
+  }
+
+  if (term.advantage) {
+    diceCount = Math.min(diceCount, 1);
+  }
+
+  // In a dice pool, each die counts as 0 or 1
+  const lowestFace = term.success ? 0 : term.min;
+  const highestFace = term.success ? 1 : term.max;
+
+  // Exploding dice can go on for long, but rarely do: allow for one extra
+  // roll per die
+  const rollsPerDie = term.explode ? 2 : 1;
+
+  const lowest = diceCount * lowestFace;
+  const highest = diceCount * highestFace * rollsPerDie;
+
+  return term.sign > 0 ? [lowest, highest] : [-highest, -lowest];
+};
+
+/**
+ * The lowest and highest total a formula can roll. For exploding dice, the
+ * highest total is an estimate: a very lucky roll can go over it.
+ */
+export const diceFormulaRange = (
+  formula: DiceFormula,
+): { lowest: number; highest: number } => {
+  let lowest = 0;
+  let highest = 0;
+
+  for (const term of formula.terms) {
+    const [termLowest, termHighest] =
+      term.kind === "dice"
+        ? diceTermRange(term)
+        : [term.sign * term.value, term.sign * term.value];
+
+    lowest += termLowest;
+    highest += termHighest;
+  }
+
+  return { lowest, highest };
+};
+
 /** Pass or Fail for a comparison such as `>= 15` */
 export const compareResult = (
   total: number,

@@ -148,8 +148,7 @@ describe("dice display", () => {
     const dice = new DiceWidget({ markdown: "`2d6+5,red`" });
     dice.generateDOM({});
     expect(dice.valueEl.innerText).toBe("");
-    const path = dice.svgEl.querySelector("path") as SVGElement;
-    expect(path.style.fill).toBe("var(--color-red)");
+    expect(dice.svgEl.style.color).toBe("var(--color-red)");
     expect(dice.toMarkdown("`")).toBe("`2d6+5,red`");
   });
 

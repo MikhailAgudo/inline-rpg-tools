@@ -151,7 +151,27 @@
   }
 }
 
+// Declared as a length, so that `1lh` is worked out where it is set (on
+// .srt-dice). Otherwise, it would be the line height of the element that uses
+// the variable.
+@property --srt-dice-line-height {
+  syntax: "<length>";
+  inherits: true;
+  initial-value: 24px;
+}
+
+// Blend the color of a die into the background of the note. This is not done
+// with `opacity`, because the two drawings of the die (see generateDOM in
+// dice.ts) would show through each other.
+@mixin blended-dice-color($strength) {
+  stroke: color-mix(in srgb, currentColor $strength, var(--background-primary));
+  fill: color-mix(in srgb, currentColor $strength, var(--background-primary));
+}
+
 .srt-dice {
+  // The height of the line of text around the die
+  --srt-dice-line-height: 1lh;
+
   display: inline-block;
   vertical-align: baseline;
   font-size: inherit;
@@ -167,21 +187,54 @@
     vertical-align: baseline;
   }
 
+  // The plugin sets these variables on every die (see drawDie in dice.ts):
+  //
+  //   --srt-dice-drawn-size    the die's width and height
+  //   --srt-dice-number-size   the largest text size that fits inside it
+  //
+  // Dice are drawn in "units". A unit is 1 pixel, until the text is so large
+  // that the number wouldn't fit. From there on the die grows with the text.
   .srt-dice-btn-container {
+    --srt-dice-unit: max(1px, 1em / var(--srt-dice-number-size));
+
+    width: calc(var(--srt-dice-drawn-size) * var(--srt-dice-unit));
     position: relative;
     display: inline-block;
+
+    // Only as high as the text, whatever the size of the die. So dice never
+    // change the line height: large ones overlap the lines above and below.
     height: 1em;
     line-height: 1;
     vertical-align: baseline;
     overflow: visible;
   }
 
+  // The die is drawn twice: see generateDOM in dice.ts
   .srt-dice-svg {
     position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
     pointer-events: none;
+  }
+
+  // The whole die, behind all text, also the text of other lines
+  .srt-dice-svg-back {
+    z-index: -1;
+  }
+
+  // Only the part inside its own line. The SVG is 1em high, so the negative
+  // distance makes the visible part grow to the height of the line.
+  .srt-dice-svg-front {
+    clip-path: inset(calc((1em - var(--srt-dice-line-height)) / 2) -1px);
+  }
+
+  // A die without a color has the color of the text. Letters of other lines
+  // would be impossible to see on it, so the tips that reach there are lighter.
+  .srt-dice-uncolored .srt-dice-svg-back path {
+    @include blended-dice-color(40%);
   }
 
   .srt-dice-btn {
@@ -191,13 +244,22 @@
     align-items: center;
     justify-content: center;
     width: 100%;
-    height: 1em;
+
+    // As high as the line of text, even when the number inside is smaller.
+    // Together with `vertical-align`, this keeps the number in the middle of
+    // the die, and the die level with the text.
+    height: 100%;
+    vertical-align: top;
+
     min-width: 0 !important;
     min-height: 0 !important;
     padding: 0 !important;
     margin: 0;
     color: var(--background-primary);
     background: transparent !important;
+
+    // Always the size of the text around the die: the die makes room for the
+    // number, not the other way around
     font-size: 1em;
     font-weight: 600;
     line-height: 1;
@@ -216,20 +278,38 @@
   }
 
   &.srt-dice-disabled {
-    .srt-dice-btn-container {
-      opacity: 0.7;
+    svg path {
+      @include blended-dice-color(70%);
+    }
+
+    .srt-dice-uncolored .srt-dice-svg-back path {
+      @include blended-dice-color(28%);
     }
 
     .srt-dice-btn {
+      opacity: 0.7;
       cursor: default;
     }
   }
+}
 
-  &.srt-dice-fudge {
-    .srt-dice-fudge-single {
-      font-size: 1em;
-    }
-  }
+// Without this, the back of the dice would disappear behind the background of
+// the note in Reading view. With `isolation`, it stays in front of that
+// background. (Obsidian's editor already works like that.)
+.markdown-rendered:has(.srt-dice) {
+  isolation: isolate;
+}
+
+// Reading view cuts off anything that sticks out of a table cell
+.markdown-rendered :is(td, th):has(.srt-dice) {
+  overflow: visible;
+}
+
+// A callout cuts off anything below its last line. This moves that edge down,
+// into the callout's own padding, without changing the size of the callout.
+.callout-content:has(.srt-dice) {
+  padding-bottom: 0.75em;
+  margin-bottom: -0.75em;
 }
 
 .srt-space {

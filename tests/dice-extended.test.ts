@@ -388,18 +388,16 @@ describe("extended dice parsing, string output, and blank defaults", () => {
     const redDie = new DiceWidget({ markdown: "`d20,red`" });
     redDie.generateDOM({});
     expect(redDie.valueEl.innerText.trim()).toBe("");
-    const redPath = redDie.svgEl.querySelector("path") as SVGPathElement;
-    expect(redPath.style.fill).toBe("var(--color-red)");
-    expect(redPath.style.stroke).toBe("var(--color-red)");
+    expect(redDie.svgEl.style.color).toBe("var(--color-red)");
+    expect(redDie.frontSvgEl.style.color).toBe("var(--color-red)");
 
     const hexDie = new DiceWidget({
       markdown: "`2d6+1d4,#fb464c`",
     });
     hexDie.generateDOM({});
     expect(hexDie.valueEl.innerText.trim()).toBe("");
-    const hexPath = hexDie.svgEl.querySelector("path") as SVGPathElement;
-    expect(hexPath.style.fill).toBe("#fb464c");
-    expect(hexPath.style.stroke).toBe("#fb464c");
+    expect(hexDie.svgEl.style.color).toBe("#fb464c");
+    expect(hexDie.frontSvgEl.style.color).toBe("#fb464c");
   });
 
   it("rolls normally when an initially blank unrolled die is clicked", async () => {

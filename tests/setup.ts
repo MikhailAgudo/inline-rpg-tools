@@ -1,5 +1,16 @@
 import { afterEach } from "vitest";
 
+/** Like Obsidian: one class per string. Several classes need an array. */
+const addClasses = (el: Element, classes: string | string[] = []) => {
+  for (const name of [classes].flat()) {
+    if (/\s/.test(name)) {
+      throw new Error(`Not a single class name: "${name}"`);
+    }
+
+    el.classList.add(name);
+  }
+};
+
 Object.defineProperties(HTMLElement.prototype, {
   createEl: {
     configurable: true,
@@ -19,7 +30,7 @@ Object.defineProperties(HTMLElement.prototype, {
     configurable: true,
     value(this: HTMLElement, tagName: string, options?: any) {
       const el = document.createElementNS("http://www.w3.org/2000/svg", tagName);
-      if (options?.cls) el.setAttribute("class", options.cls);
+      addClasses(el, options?.cls);
       if (options?.attr) {
         for (const [name, value] of Object.entries(options.attr)) {
           el.setAttribute(name, String(value));
@@ -48,7 +59,7 @@ Object.defineProperties(Element.prototype, {
     configurable: true,
     value(this: Element, tagName: string, options?: any) {
       const el = document.createElementNS("http://www.w3.org/2000/svg", tagName);
-      if (options?.cls) el.setAttribute("class", options.cls);
+      addClasses(el, options?.cls);
       if (options?.attr) {
         for (const [name, value] of Object.entries(options.attr)) {
           el.setAttribute(name, String(value));

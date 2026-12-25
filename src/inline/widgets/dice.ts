@@ -21,6 +21,7 @@ import { setTooltip } from "obsidian";
 import {
   COMPARISON_SYNTAX,
   createRootElement,
+  diceFormulaRange,
   DiceFormula,
   DiceTerm,
   FAIL,
@@ -210,7 +211,82 @@ const SQUASHED_DIAMONDS: Record<number, number> = {
   100: 2,
 };
 
+/**
+ * The d3 and d4 (triangles) are drawn this much higher, as a fraction of
+ * their size. A triangle is widest at the bottom, so the number, which stays
+ * level with the text, gets more room.
+ */
+const TRIANGLE_LIFT = 0.03;
+
+/** Space between a die's outline and the edge of its SVG, for the stroke */
+const OUTLINE_INSET = 3;
+
 const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
+
+/** A corner of a die's outline, in pixels from the die's center */
+type Corner = { x: number; y: number };
+
+// ---------------------------------------------------------------------------
+// Fitting the number inside the die
+// ---------------------------------------------------------------------------
+
+/**
+ * About how much room bold text takes up, compared to its font size: the
+ * width of one character, and the height of a digit.
+ */
+const CHARACTER_WIDTH = 0.6;
+const DIGIT_HEIGHT = 0.73;
+
+/**
+ * Obsidian's default text size, in pixels. Dice are drawn so that their
+ * numbers fit at this size. With larger text, the stylesheet makes the dice
+ * larger too.
+ */
+const DEFAULT_TEXT_SIZE = 16;
+
+/** Keep at least this many pixels between the number and the die's edge */
+const NUMBER_MARGIN = 0.5;
+
+/**
+ * The largest font size, in whole pixels, at which a text of this many
+ * characters fits inside a die.
+ *
+ * Think of the text as a box in the middle of the die. For each side of the
+ * die, compare two distances from the center, both measured straight towards
+ * that side: how far away the side is, and how far the box reaches at a font
+ * size of 1px. Dividing them gives the font size at which the box touches
+ * the side. The side that is touched first sets the limit.
+ */
+const largestFittingFontSize = (
+  corners: Corner[],
+  strokeWidth: number,
+  characterCount: number,
+): number => {
+  const halfTextWidth = (characterCount * CHARACTER_WIDTH) / 2;
+  const halfTextHeight = DIGIT_HEIGHT / 2;
+
+  const limits = corners.map((start, index) => {
+    const end = corners[(index + 1) % corners.length];
+    const sideLength = Math.hypot(end.x - start.x, end.y - start.y);
+
+    // The direction from the center straight towards this side
+    const directionX = Math.abs(end.y - start.y) / sideLength;
+    const directionY = Math.abs(end.x - start.x) / sideLength;
+
+    // Half of the outline's stroke lies outside the corners, and adds room
+    const distanceToSide =
+      Math.abs(start.x * end.y - start.y * end.x) / sideLength +
+      strokeWidth / 2 -
+      NUMBER_MARGIN;
+
+    const textReach = directionX * halfTextWidth + directionY * halfTextHeight;
+
+    return distanceToSide / textReach;
+  });
+
+  // Browsers draw text at whole pixels a little better centered
+  return Math.floor(Math.min(...limits));
+};
 
 // ---------------------------------------------------------------------------
 // Reading the markdown
@@ -345,10 +421,15 @@ export class DiceWidget extends InteractiveWidget {
   showFormula = false;
 
   // Created by `generateDOM`, which always runs before these are used
+  dieEl!: HTMLElement;
   svgEl!: SVGElement;
+  frontSvgEl!: SVGElement;
   valueEl!: HTMLElement;
 
   protected readonly lockedCssClass = "srt-dice-disabled";
+
+  /** The die is drawn with room for a number of this many characters */
+  private characterRoom = 1;
 
   /** True while the rolling animation plays; clicks are ignored meanwhile */
   private isRolling = false;
@@ -509,16 +590,21 @@ export class DiceWidget extends InteractiveWidget {
       return FAIL_SYMBOL;
     }
 
-    if (this.dieType !== "fudge" || typeof this.value !== "number") {
-      return this.value.toString();
+    return this.labelFor(this.value);
+  }
+
+  /** The text shown on the die for a result that isn't Pass or Fail */
+  private labelFor(value: number | string): string {
+    if (this.dieType !== "fudge" || typeof value !== "number") {
+      return value.toString();
     }
 
     // Fudge dice show "+" and "-" instead of 1 and -1, and nothing for 0
-    if (this.value === 0) return " ";
-    if (this.value === 1) return "+";
-    if (this.value === -1) return "-";
+    if (value === 0) return " ";
+    if (value === 1) return "+";
+    if (value === -1) return "-";
 
-    return this.value > 0 ? `+${this.value}` : this.value.toString();
+    return value > 0 ? `+${value}` : value.toString();
   }
 
   /** Show the latest result on the die and in its tooltip */
@@ -535,6 +621,12 @@ export class DiceWidget extends InteractiveWidget {
     // The stylesheet uses this class to keep it level with the other dice.
     const isBlank = label.trim() === "";
     this.valueEl.classList.toggle("srt-dice-blank", isBlank);
+
+    // Exploding dice can roll higher than the die has room for
+    if (label.length > this.characterRoom) {
+      this.characterRoom = label.length;
+      this.drawDie();
+    }
 
     // Classes for the check mark and the cross, so a CSS snippet can color
     // them, for example green and red
@@ -556,6 +648,31 @@ export class DiceWidget extends InteractiveWidget {
     setTooltip(this.el, tooltip, { delay: 0 });
   }
 
+  /** How thick a die's outline is drawn, which rounds its corners */
+  private strokeWidth(drawnSize: number): number {
+    return Math.max(3, Math.round(drawnSize * 0.12));
+  }
+
+  /** The corners of this die's outline, when it is drawn at this size */
+  private corners(drawnSize: number): Corner[] {
+    const radius = drawnSize / 2 - OUTLINE_INSET;
+
+    const isNumbered = this.dieType === "num";
+    const squashBy = isNumbered ? (SQUASHED_DIAMONDS[this.max] ?? 0) : 0;
+    const isTriangle = isNumbered && (this.max === 3 || this.max === 4);
+    const lift = isTriangle ? drawnSize * TRIANGLE_LIFT : 0;
+
+    return this.cornerAngles().map((angle, index) => {
+      const isSquashedCorner = squashBy > 0 && (index === 1 || index === 3);
+      const distance = isSquashedCorner ? radius - squashBy : radius;
+
+      return {
+        x: Math.cos(toRadians(angle)) * distance,
+        y: Math.sin(toRadians(angle)) * distance - lift,
+      };
+    });
+  }
+
   /** The corners of this die's outline, as angles in degrees */
   private cornerAngles(): number[] {
     if (this.dieType === "fudge") {
@@ -565,42 +682,83 @@ export class DiceWidget extends InteractiveWidget {
     return DIE_CORNER_ANGLES[this.max] ?? OTHER_DIE_CORNER_ANGLES;
   }
 
-  /** Draw the die's outline */
+  /**
+   * How many characters the longest result of this formula has. The die makes
+   * room for it from the start, so its size stays the same between rolls.
+   */
+  private longestResultLength(): number {
+    // Checks show a single symbol
+    if (this.formula.comparison) {
+      return 1;
+    }
+
+    const { lowest, highest } = diceFormulaRange(this.formula);
+
+    return Math.max(
+      this.labelFor(lowest).length,
+      this.labelFor(highest).length,
+    );
+  }
+
+  /**
+   * Choose how large to draw the die: the size it is set to, or larger until
+   * the longest number fits at the default text size. Numbers never get
+   * smaller than the text around them, because that makes them hard to read.
+   */
+  private chooseDrawnSize(): { drawnSize: number; numberSize: number } {
+    const largestNumberSize = (drawnSize: number) =>
+      largestFittingFontSize(
+        this.corners(drawnSize),
+        this.strokeWidth(drawnSize),
+        this.characterRoom,
+      );
+
+    let drawnSize = this.size;
+
+    while (largestNumberSize(drawnSize) < DEFAULT_TEXT_SIZE) {
+      drawnSize++;
+    }
+
+    return { drawnSize, numberSize: largestNumberSize(drawnSize) };
+  }
+
+  /** Draw the die's outline, with room for `characterRoom` characters */
   private drawDie() {
-    this.svgEl.empty();
+    const { drawnSize, numberSize } = this.chooseDrawnSize();
+    const center = drawnSize / 2;
 
-    const center = this.size / 2;
+    // The stylesheet works out the final size from these, because it knows
+    // the size of the text around the die (see .srt-dice-btn-container)
+    const { style } = this.dieEl;
+    style.setProperty("--srt-dice-drawn-size", `${drawnSize}`);
+    style.setProperty("--srt-dice-number-size", `${numberSize}`);
 
-    // Leave room inside the SVG for the outline's thick stroke
-    const radius = center - 3;
+    const points = this.corners(drawnSize).map(
+      ({ x, y }) => `${(center + x).toFixed(4)} ${(center + y).toFixed(4)}`,
+    );
 
-    const squashBy =
-      this.dieType === "num" ? (SQUASHED_DIAMONDS[this.max] ?? 0) : 0;
+    this.dieEl.classList.toggle("srt-dice-uncolored", !this.color);
 
-    const corners = this.cornerAngles().map((angle, index) => {
-      const isSquashedCorner = squashBy > 0 && (index === 1 || index === 3);
-      const distance = isSquashedCorner ? radius - squashBy : radius;
+    for (const svgEl of [this.svgEl, this.frontSvgEl]) {
+      svgEl.empty();
+      svgEl.setAttribute("viewBox", `0 0 ${drawnSize} ${drawnSize}`);
 
-      const x = center + Math.cos(toRadians(angle)) * distance;
-      const y = center + Math.sin(toRadians(angle)) * distance;
+      // The stylesheet overrides these. They keep the size normal for dice
+      // still on screen after the plugin, and its styles, are turned off.
+      svgEl.setAttribute("width", `${drawnSize}`);
+      svgEl.setAttribute("height", `${drawnSize}`);
 
-      return `${x.toFixed(4)} ${y.toFixed(4)}`;
-    });
+      // The outline has the color of the text (see .srt-dice-svg in the
+      // styles), or the color that was chosen for this die
+      svgEl.style.color = this.color ? toCssColor(this.color) : "";
 
-    const outlineEl = this.svgEl.createSvg("path", {
-      attr: {
-        d: `M${corners.join("L")}Z`,
-        "stroke-linejoin": "round",
-        "stroke-width": Math.max(3, Math.round(this.size * 0.12)),
-        stroke: "currentColor",
-        fill: "currentColor",
-      },
-    });
-
-    if (this.color) {
-      const cssColor = toCssColor(this.color);
-      outlineEl.style.stroke = cssColor;
-      outlineEl.style.fill = cssColor;
+      svgEl.createSvg("path", {
+        attr: {
+          d: `M${points.join("L")}Z`,
+          "stroke-linejoin": "round",
+          "stroke-width": this.strokeWidth(drawnSize),
+        },
+      });
     }
   }
 
@@ -624,20 +782,33 @@ export class DiceWidget extends InteractiveWidget {
     }
 
     // The die: its outline, with the result button on top
-    const dieEl = this.el.createEl("span");
-    dieEl.classList.add("srt-dice-btn-container");
-    dieEl.style.width = `${this.size}px`;
+    this.dieEl = this.el.createEl("span");
+    this.dieEl.classList.add("srt-dice-btn-container");
 
-    this.svgEl = dieEl.createSvg("svg", {
-      cls: "srt-dice-svg",
-      attr: {
-        width: this.size,
-        height: this.size,
-      },
-    });
+    // The die is drawn twice. A large die reaches into the lines above and
+    // below, where it has to stay behind the text, so the whole die is drawn
+    // at the very back. But there, a background color (of a table cell or a
+    // highlight, for example) could hide it. So the part inside its own line
+    // is drawn again in front, right behind the number.
+    //
+    // This also lets the stylesheet give the tips of a die without a color a
+    // lighter shade than the rest of it (see .srt-dice-uncolored).
+    //
+    // The SVGs are only as high as the text, and the die sticks out of them
+    // ("slice"). That way, a large die doesn't add scroll bars to callouts
+    // and tables.
+    const createLayer = (name: string) =>
+      this.dieEl.createSvg("svg", {
+        cls: ["srt-dice-svg", `srt-dice-svg-${name}`],
+        attr: { preserveAspectRatio: "xMidYMid slice" },
+      });
+
+    this.svgEl = createLayer("back");
+    this.frontSvgEl = createLayer("front");
+    this.characterRoom = this.longestResultLength();
     this.drawDie();
 
-    this.valueEl = dieEl.createEl("button");
+    this.valueEl = this.dieEl.createEl("button");
     this.valueEl.classList.add("clickable-icon", "srt-dice-btn");
     this.showResult();
 
