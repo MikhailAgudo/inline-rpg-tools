@@ -7,11 +7,12 @@
  * Click − or + to change the number by 1 (Shift-click: by 10). Right-click
  * − or + to change the maximum instead. The number never goes above the
  * maximum. Right-click the numbers for the menu, which can also turn the
- * counter into a clock or a row of boxes.
+ * counter into a clock or a row of boxes. A locked counter shows only its
+ * numbers, without the buttons.
  */
 
-import { setIcon } from "obsidian";
 import { createRootElement, stopEvent } from "../../utils";
+import { createCounterButton } from "./counter-button";
 import { InteractiveWidget } from "./interactive-widget";
 import { createMenu, editMenuEntries, MenuEntry, SEPARATOR } from "./menu";
 import {
@@ -122,16 +123,20 @@ export class LimitedCounterWidget extends InteractiveWidget {
     this.updateLockedClass();
 
     // [−] 3 / 10 [+]
-    this.minusEl = this.el.createEl("button");
-    this.minusEl.classList.add("clickable-icon");
-    setIcon(this.minusEl, "minus");
+    this.minusEl = createCounterButton(
+      this.el,
+      "minus",
+      `Subtract 1 (Shift-click: ${BIG_STEP})\nRight-click: lower the maximum`,
+    );
 
     this.valueEl = this.el.createEl("span");
     this.valueEl.textContent = `${this.value} / ${this.max}`;
 
-    this.plusEl = this.el.createEl("button");
-    this.plusEl.classList.add("clickable-icon");
-    setIcon(this.plusEl, "plus");
+    this.plusEl = createCounterButton(
+      this.el,
+      "plus",
+      `Add 1 (Shift-click: ${BIG_STEP})\nRight-click: raise the maximum`,
+    );
 
     const saveIfChanged = (changed: boolean, event: ClickOrKeyEvent) => {
       if (changed) {

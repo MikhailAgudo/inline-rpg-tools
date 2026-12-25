@@ -46,7 +46,7 @@ Quick dynamic counters for tracking HP, spell slots, currency, resources, and mo
   - Shift-click or Right-click: ±10
 - Counter with a maximum limit: `` `3/10` ``
   - Right-click / context menu allows adding/subtracting value or max, resetting to max, draining to 0, or converting into boxes/clocks.
-- Lock a counter with a leading `!`: `` `!5` ``, `` `!3/10` `` (or use **Lock** in its context menu; for simple counters right-click the value).
+- Lock a counter with a leading `!`: `` `!5` ``, `` `!3/10` `` (or use **Lock** in its context menu; for simple counters right-click the value). A locked counter shows only its number, without the buttons.
 
 ---
 

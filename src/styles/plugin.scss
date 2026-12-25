@@ -1,28 +1,80 @@
+// A counter: a number between two round buttons, (−) 3 (+)
 .srt-count {
   display: inline-flex;
   flex-direction: row;
   align-items: center;
   flex-wrap: nowrap;
-  gap: var(--size-4-1);
-  font-weight: 500;
-  vertical-align: bottom;
+  font-weight: 600;
+
+  // Only as high as the text, so counters never make a line (or the row of a
+  // table) taller. The number sits level with the words around the counter.
+  height: 1em;
+  line-height: 1;
+  vertical-align: baseline;
 
   span {
-    display: inline-block;
-    min-width: 20px;
+    align-self: baseline;
+
+    // Room for two digits that are all equally wide, so that the + button
+    // stays in place when 9 becomes 10
+    min-width: 2ch;
+    box-sizing: content-box;
+    padding: 0 0.3em;
+    font-variant-numeric: tabular-nums;
     text-align: center;
   }
 
   .clickable-icon {
-    padding: var(--size-2-2);
+    // Obsidian's variables for the size of an icon and its lines
+    --icon-size: 0.8em;
+    --icon-stroke: 2.5px;
+
+    position: relative;
+    flex-shrink: 0;
+    width: 1em;
+    height: 1em;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
+    font-size: 1em;
     cursor: pointer;
+
+    // A light circle in the color of the text, which also works on colored
+    // backgrounds like callouts
+    color: inherit;
+    opacity: 1;
+    background-color: color-mix(in srgb, currentColor 16%, transparent);
+
+    // The circle is small, so an invisible area around it reacts to clicks
+    // and taps too. It is as high as a line of text.
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -0.25em;
+    }
+
+    // Phones keep "hovering" over the button that was tapped last
+    @media (hover: hover) {
+      &:hover {
+        background-color: color-mix(in srgb, currentColor 32%, transparent);
+      }
+    }
+
+    &:active {
+      background-color: color-mix(in srgb, currentColor 45%, transparent);
+    }
   }
 
+  // A locked counter can't be changed, so it is only a number
   &.srt-count-disabled {
-    opacity: 0.7;
-
     .clickable-icon {
-      cursor: default;
+      display: none;
+    }
+
+    span {
+      min-width: 0;
+      padding: 0;
     }
   }
 }

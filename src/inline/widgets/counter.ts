@@ -7,11 +7,11 @@
  *
  * Click − or + to change the number by 1. Shift-click or right-click them to
  * change it by 10. Click the number to edit the markdown, right-click it for
- * the menu.
+ * the menu. A locked counter shows only its number, without the buttons.
  */
 
-import { setIcon } from "obsidian";
 import { createRootElement, stopEvent } from "../../utils";
+import { createCounterButton } from "./counter-button";
 import { InteractiveWidget } from "./interactive-widget";
 import { createMenu, editMenuEntries } from "./menu";
 import {
@@ -81,16 +81,20 @@ export class CounterWidget extends InteractiveWidget {
     this.updateLockedClass();
 
     // [−] 3 [+]
-    this.minusEl = this.el.createEl("button");
-    this.minusEl.classList.add("clickable-icon");
-    setIcon(this.minusEl, "minus");
+    this.minusEl = createCounterButton(
+      this.el,
+      "minus",
+      `Subtract 1 (Shift-click or right-click: ${BIG_STEP})`,
+    );
 
     this.valueEl = this.el.createEl("span");
     this.valueEl.textContent = this.value.toString();
 
-    this.plusEl = this.el.createEl("button");
-    this.plusEl.classList.add("clickable-icon");
-    setIcon(this.plusEl, "plus");
+    this.plusEl = createCounterButton(
+      this.el,
+      "plus",
+      `Add 1 (Shift-click or right-click: ${BIG_STEP})`,
+    );
 
     const changeAndSave = (amount: number, event: ClickOrKeyEvent) => {
       if (this.changeValue(amount)) {
