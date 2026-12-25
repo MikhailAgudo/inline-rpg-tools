@@ -84,7 +84,7 @@ describe("progress widget DOM interactions", () => {
     const onChange = vi.fn();
     track.generateDOM({ onChange });
 
-    expect(track.el.classList.contains("srt-track-highlight")).toBe(true);
+    expect(track.el.classList.contains("srt-track-by-five")).toBe(true);
     expect(track.btnEls).toHaveLength(4);
     expect(track.btnEls.map((button) => button.classList.contains("active"))).toEqual([
       true,
@@ -188,9 +188,9 @@ describe("progress widget DOM interactions", () => {
     menuItem("Decrease", sizeMenu).click?.(new MouseEvent("click"));
     expect(track.size).toBe(38);
     menuItem("Default", sizeMenu).click?.(new MouseEvent("click"));
-    expect(track.size).toBe(22);
+    expect(track.size).toBe(18);
     menuItem("Small", sizeMenu).click?.(new MouseEvent("click"));
-    expect(track.size).toBe(16);
+    expect(track.size).toBe(14);
 
     const shapeMenu = menuItem("Shape").submenu as MockMenu;
     menuItem("Box", shapeMenu).click?.(new MouseEvent("click"));

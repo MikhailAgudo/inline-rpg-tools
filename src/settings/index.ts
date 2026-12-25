@@ -29,7 +29,7 @@ export interface InlineRpgToolsSettings {
   /** Lock every interactive element, without adding `!` to the markdown */
   inlineLocked: boolean;
 
-  /** Outline every 5th box of progress tracks */
+  /** Leave a gap after every 5th box of progress tracks */
   inlineProgressHighlight: boolean;
 }
 
@@ -197,9 +197,9 @@ const TOGGLES: ToggleDefinition[] = [
   },
   {
     setting: "inlineProgressHighlight",
-    name: "Mark every 5th progress box",
+    name: "Group progress boxes by five",
     description:
-      "Highlight every 5th box in progress boxes for easier readability",
+      "Leave a small gap after every 5th box, so long rows are easier to count",
   },
 ];
 

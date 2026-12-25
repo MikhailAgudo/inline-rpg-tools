@@ -88,10 +88,7 @@ describe("Live Preview redraws widgets after style changes", () => {
     expect(view.state.doc.toString()).toBe("`boxes,red: 1/3` tail");
     const after = view.contentDOM.querySelector(".srt-track") as HTMLElement;
     expect(after).not.toBe(before);
-    const filledBox = after.querySelector(
-      ".srt-track-btn.active",
-    ) as HTMLElement;
-    expect(filledBox.style.backgroundColor).toBe("var(--color-red)");
+    expect(after.style.color).toBe("var(--color-red)");
   });
 
   it("draws a clock again after its size changes", () => {

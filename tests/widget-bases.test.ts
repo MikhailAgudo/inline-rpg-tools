@@ -38,10 +38,10 @@ describe("track and clock widget models", () => {
     expect(track.shape).toBe("circles");
     expect(track.value).toBe(3);
     expect(track.max).toBe(5);
-    expect(track.size).toBe(16);
+    expect(track.size).toBe(14);
     expect(track.color).toBe("blue");
     expect(track.markEveryFifth).toBe(false);
-    expect(track.toMarkdown("`")).toBe("`circles,blue,16: 3/5`");
+    expect(track.toMarkdown("`")).toBe("`circles,blue,14: 3/5`");
   });
 
   it("clamps track lengths and values to the supported range", () => {

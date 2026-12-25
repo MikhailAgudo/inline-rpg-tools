@@ -11,7 +11,8 @@
  * versions may also have a size prefix: `smboxes`, `lgcircles`.
  *
  * Clicking a box fills the track up to that box. Clicking the last filled
- * box empties it again. Right-click for the menu.
+ * box empties it again. Pointing at a box shows which boxes a click will
+ * change. Right-click for the menu.
  */
 
 import { setTooltip } from "obsidian";
@@ -56,18 +57,42 @@ const MIN_BOXES = 1;
 /** Longer tracks don't fit on a line and slow the note down */
 const MAX_BOXES = 200;
 
-/** Box sizes in pixels */
+/**
+ * Boxes are drawn in groups of five. A long track only breaks onto the next
+ * line between two groups.
+ */
+const BOXES_PER_GROUP = 5;
+
+/** Box sizes in pixels. The default fits inside a line of normal text. */
 const TRACK_SIZES: SizeOptions = {
-  minimum: 16,
-  default: 22,
-  small: 16,
+  minimum: 14,
+  default: 18,
+  small: 14,
   large: 38,
+};
+
+/**
+ * Where on the screen a box was last clicked, until the mouse leaves that box.
+ *
+ * Reading view draws the note again after a click, and the browser then says
+ * that the mouse "entered" the new box. This tells us it was there all along.
+ */
+let lastClickPosition: { x: number; y: number } | null = null;
+
+const isWhereLastClickWas = (boxEl: HTMLElement): boolean => {
+  if (!lastClickPosition) {
+    return false;
+  }
+
+  const { x, y } = lastClickPosition;
+
+  return boxEl.ownerDocument.elementFromPoint(x, y) === boxEl;
 };
 
 export type TrackShape = "boxes" | "circles";
 
 export type TrackOptions = WidgetOptions & {
-  /** Outline every 5th box, so long tracks are easier to count */
+  /** Leave a gap after every 5th box, so long tracks are easier to count */
   markEveryFifth: boolean;
 };
 
@@ -129,10 +154,40 @@ export class TrackWidget extends InteractiveWidget {
    * Returns false when the track is locked.
    */
   private clickBox(index: number): boolean {
+    return this.setValue(this.valueAfterClick(index));
+  }
+
+  /** How many boxes will be filled after a click on this box */
+  private valueAfterClick(index: number): number {
     const boxNumber = index + 1;
     const isLastFilledBox = this.value === boxNumber;
 
-    return this.setValue(isLastFilledBox ? index : boxNumber);
+    return isLastFilledBox ? index : boxNumber;
+  }
+
+  /** Mark the boxes that a click on this box will fill or empty */
+  private showPreview(index: number) {
+    // Right after a click, show the result of that click. The preview of the
+    // next one would make it look as if the click didn't work.
+    if (this.isLocked || isWhereLastClickWas(this.btnEls[index])) {
+      return;
+    }
+
+    const newValue = this.valueAfterClick(index);
+    const firstChange = Math.min(this.value, newValue);
+    const lastChange = Math.max(this.value, newValue);
+
+    this.btnEls.forEach((boxEl, boxIndex) => {
+      const willChange = boxIndex >= firstChange && boxIndex < lastChange;
+
+      boxEl.classList.toggle("srt-track-preview", willChange);
+    });
+  }
+
+  private hidePreview() {
+    for (const boxEl of this.btnEls) {
+      boxEl.classList.remove("srt-track-preview");
+    }
   }
 
   /** Change how many boxes are filled. Returns false when locked. */
@@ -154,28 +209,34 @@ export class TrackWidget extends InteractiveWidget {
 
   /** Fill the first `value` boxes and empty the rest */
   private updateBoxes() {
-    // A custom color replaces the theme's color for filled boxes
-    const fillColor = this.color ? toCssColor(this.color) : "";
-
     this.btnEls.forEach((boxEl, index) => {
-      const isFilled = index < this.value;
-
-      boxEl.classList.toggle("active", isFilled);
-      boxEl.style.borderColor = isFilled ? fillColor : "";
-      boxEl.style.backgroundColor = isFilled ? fillColor : "";
+      boxEl.classList.toggle("active", index < this.value);
     });
+
+    // The preview has come true, or is out of date
+    this.hidePreview();
   }
 
   generateDOM({ onFocus, onChange, doc }: DomOptions) {
     this.el = createRootElement(doc);
     this.el.classList.add("srt-track");
-    this.el.classList.toggle("srt-track-highlight", this.markEveryFifth);
+    this.el.classList.toggle("srt-track-by-five", this.markEveryFifth);
     this.updateLockedClass();
 
+    // The stylesheet draws the boxes in the color of the text around them, or
+    // in the color that was chosen for this track
+    this.el.style.color = this.color ? toCssColor(this.color) : "";
+
     this.btnEls = [];
+    let groupEl = this.el;
 
     for (let index = 0; index < this.max; index++) {
-      const boxEl = this.el.createEl("button");
+      if (index % BOXES_PER_GROUP === 0) {
+        groupEl = this.el.createEl("span");
+        groupEl.classList.add("srt-track-group");
+      }
+
+      const boxEl = groupEl.createEl("button");
       boxEl.classList.add(
         "clickable-icon",
         "srt-track-btn",
@@ -184,11 +245,17 @@ export class TrackWidget extends InteractiveWidget {
       boxEl.style.width = `${this.size}px`;
       boxEl.style.height = `${this.size}px`;
 
-      // Hovering a box shows its number
-      setTooltip(boxEl, (index + 1).toString(), { delay: 0 });
+      // Hovering a box shows its number, "3 of 5", and what a click will do
+      setTooltip(boxEl, `${index + 1} of ${this.max}`, { delay: 0 });
+      boxEl.onmouseenter = () => this.showPreview(index);
+      boxEl.onmouseleave = () => {
+        lastClickPosition = null;
+        this.hidePreview();
+      };
 
       boxEl.onclick = (event) => {
         stopEvent(event);
+        lastClickPosition = { x: event.clientX, y: event.clientY };
 
         if (this.clickBox(index)) {
           onChange?.(event);

@@ -102,7 +102,7 @@ describe("dice pool limits", () => {
 describe("size decrease", () => {
   it.each([
     ["dice", () => new DiceWidget({ markdown: "`d6`" }), 10],
-    ["track", () => new TrackWidget({ markdown: "`boxes:1/4`", markEveryFifth: false }), 16],
+    ["track", () => new TrackWidget({ markdown: "`boxes:1/4`", markEveryFifth: false }), 14],
     ["clock", () => new ClockWidget({ markdown: "`clock:1/4`" }), 10],
   ])("never shrinks a %s below its minimum size", (_name, create, min) => {
     const widget = create() as any;

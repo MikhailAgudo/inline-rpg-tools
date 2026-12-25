@@ -79,59 +79,75 @@
   }
 }
 
+// A row of boxes (or circles). They are drawn in `currentColor`: the color of
+// the text around them, or the color that was chosen for this track.
 .srt-track {
-  display: inline-flex;
-  flex-direction: row;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--size-4-1);
-  vertical-align: middle;
+  // Five boxes. A long track continues on the next line after a whole group.
+  .srt-track-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    margin-right: 3px;
+    vertical-align: baseline;
+
+    // An invisible character (a zero-width space) in front of the boxes. The
+    // browser lines it up with the words around the track, which puts the
+    // middle of the boxes at the middle of the text.
+    &::before {
+      content: "\200b";
+      width: 0;
+      margin-right: -3px;
+      line-height: 1;
+    }
+
+    &:last-child {
+      margin-right: 0;
+    }
+  }
+
+  // The "Group progress boxes by five" setting
+  &.srt-track-by-five .srt-track-group:not(:last-child) {
+    margin-right: 9px;
+  }
 
   .srt-track-btn {
-    display: inline-block;
-    width: 22px;
-    height: 22px;
-    border: 2px solid var(--text-normal);
+    position: relative;
+    flex-shrink: 0;
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border: none;
     border-radius: var(--radius-s);
-    background-color: transparent;
     cursor: pointer;
-    transition: border-color 0.3s;
 
-    &:hover {
-      border-color: var(--interactive-accent, var(--color-accent));
-    }
+    // An empty box: a light shade, which also works on colored backgrounds
+    // like callouts
+    color: inherit;
+    opacity: 1;
+    background-color: color-mix(in srgb, currentColor 20%, transparent);
 
+    // A filled box
     &.active {
-      border-color: var(--text-normal);
-      background-color: var(--text-normal);
+      background-color: currentColor;
     }
-  }
 
-  &.srt-track-highlight {
-    .srt-track-btn {
-      &:hover {
-        &:nth-child(5n) {
-          border-color: var(--bold-color);
-        }
-      }
-
-      &.active {
-        &:nth-child(5n) {
-          border-color: var(--bold-color);
-        }
-      }
+    // Pointing at a box shows what a click will do. The boxes that will be
+    // filled or emptied get a shade in between.
+    &.srt-track-preview {
+      background-color: color-mix(in srgb, currentColor 45%, transparent);
     }
-  }
 
-  &.srt-track-disabled {
-    opacity: 0.7;
+    &.active.srt-track-preview {
+      background-color: color-mix(in srgb, currentColor 60%, transparent);
+    }
 
-    .srt-track-btn {
-      cursor: default;
-
-      &:hover {
-        border-color: var(--text-normal);
-      }
+    // An invisible area around the box that reacts to clicks and taps too, so
+    // there are no dead spots between the boxes
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -3px -1.5px;
     }
   }
 
@@ -139,14 +155,11 @@
     border-radius: 50%;
   }
 
-  .srt-track-edit {
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    cursor: pointer;
+  &.srt-track-disabled {
+    opacity: 0.7;
 
-    svg {
-      color: var(--text-faint);
+    .srt-track-btn {
+      cursor: default;
     }
   }
 }

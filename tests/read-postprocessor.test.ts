@@ -49,7 +49,7 @@ describe("reading-view postprocessor", () => {
     expect(container.querySelector(".srt-dice")).not.toBeNull();
     expect(container.querySelectorAll(".srt-count")).toHaveLength(2);
     expect(container.querySelector(".srt-track")).not.toBeNull();
-    expect(container.querySelector(".srt-track")?.classList.contains("srt-track-highlight")).toBe(
+    expect(container.querySelector(".srt-track")?.classList.contains("srt-track-by-five")).toBe(
       false,
     );
     expect(container.querySelector(".srt-clock")).not.toBeNull();

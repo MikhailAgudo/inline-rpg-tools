@@ -55,9 +55,9 @@ Visual checkable box tracks for tracking damage, harm, conditions, or clocks:
 
 - Boxes tracker: `` `boxes: 1/5` `` or `` `b:1/5` ``
 - Circle tracker: `` `circles: 2/6` ``
-- Click any box to fill or empty up to that position.
+- Click any box to fill or empty up to that position. Pointing at a box shows which boxes a click will change.
 - Right-click context menu lets you reset, clear, adjust maximum, or change colors.
-- By default, every 5th box is highlighted for quick readability (can be toggled in settings).
+- By default, there is a small gap after every 5th box, so long rows are easier to count (can be toggled in settings).
 - Lock a track with a leading `!`: `` `!boxes: 1/5` `` (or use **Lock** in its context menu).
 
 ---
@@ -89,7 +89,7 @@ AC ` ` `16`
 - **Enable inline elements**: Toggle inline processing on or off (Enabled by default).
 - **Enable inline dice / counters / progress tracks / clocks / tab stops**: Toggle each element type individually (all enabled by default).
 - **Lock all inline elements**: Prevent every interactive element from changing, without adding `!` to the markdown (Disabled by default).
-- **Mark every 5th progress box**: Emphasize every fifth box in progress box tracks for quicker scanning (Enabled by default).
+- **Group progress boxes by five**: Leave a small gap after every 5th box, so long rows are easier to count (Enabled by default).
 
 ---
 

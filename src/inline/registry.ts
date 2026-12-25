@@ -39,7 +39,7 @@ export type WidgetSettings = {
   /** The "Lock all inline elements" setting */
   lockedBySettings: boolean;
 
-  /** The "Mark every 5th progress box" setting (progress tracks only) */
+  /** The "Group progress boxes by five" setting (progress tracks only) */
   markEveryFifth: boolean;
 };
 
