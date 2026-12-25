@@ -1,13 +1,13 @@
 import { StateField } from "@codemirror/state";
 
 export class MenuItemMock {
-  title = "";
+  title: string | DocumentFragment = "";
   checked = false;
   disabled = false;
   click?: (event: MouseEvent) => void;
   submenu?: MenuMock;
 
-  setTitle(title: string) {
+  setTitle(title: string | DocumentFragment) {
     this.title = title;
     return this;
   }
@@ -49,6 +49,11 @@ export class MenuMock {
   }
 
   showAtMouseEvent() {
+    (globalThis as any).__lastObsidianMenu = this;
+    return this;
+  }
+
+  showAtPosition() {
     (globalThis as any).__lastObsidianMenu = this;
     return this;
   }

@@ -164,6 +164,134 @@
   }
 }
 
+// An Ironsworn progress track: ten boxes with up to four lines each, and the
+// name of the rank. The boxes get their size and shades from .srt-track.
+.srt-ironsworn {
+  // Between the last box and the rank
+  &.srt-track .srt-track-group:nth-last-child(2) {
+    margin-right: 9px;
+  }
+
+  // Obsidian draws icons a bit see-through, which would make the lines faded
+  .srt-ironsworn-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    opacity: 1;
+  }
+
+  // One line in a box, invisible until it is marked
+  .srt-ironsworn-tick {
+    stroke: currentColor;
+    stroke-width: 1.7;
+    stroke-linecap: round;
+    stroke-opacity: 0;
+
+    &.active {
+      stroke-opacity: 1;
+    }
+
+    // Pointing at a box shows which lines a click will add or clear
+    &.srt-ironsworn-tick-preview {
+      stroke-opacity: 0.45;
+    }
+
+    &.active.srt-ironsworn-tick-preview {
+      stroke-opacity: 0.3;
+    }
+  }
+
+  // A full box is solid (see .srt-track), so its lines have the color of the
+  // background. Only full boxes count in Ironsworn, so they need to stand out.
+  .srt-track-btn.active .srt-ironsworn-tick {
+    stroke: var(--background-primary);
+    stroke-opacity: 1;
+  }
+
+  // A full box that a click will clear. On a phone, this is the only warning
+  // before the second tap, so it is lighter than on other tracks.
+  .srt-track-btn.active.srt-track-preview {
+    background-color: color-mix(in srgb, currentColor 40%, transparent);
+  }
+
+  .srt-ironsworn-rank {
+    position: relative;
+    display: inline-block;
+
+    // Only as high as its text, so it never makes a line (or the row of a
+    // table) taller. The background below reaches a bit further.
+    height: 1em;
+    line-height: 1;
+
+    // The letters are smaller than the text around them. This puts their middle
+    // at the middle of the boxes.
+    vertical-align: 0.11em;
+
+    min-width: 0;
+    min-height: 0;
+    padding: 0 0.6em;
+    border: none;
+    box-shadow: none;
+    font-size: 0.8em;
+    font-weight: 500;
+    white-space: nowrap;
+    cursor: pointer;
+
+    color: inherit;
+    opacity: 1;
+    background: transparent !important;
+
+    // The rounded background, a light shade like the empty boxes
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -0.28em 0;
+      border-radius: 1em;
+      background-color: color-mix(in srgb, currentColor 12%, transparent);
+    }
+
+    // An invisible area as high as the line that reacts to clicks and taps too
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.4em 0;
+    }
+
+    // Phones keep "hovering" over the button that was tapped last
+    @media (hover: hover) {
+      &:hover::before {
+        background-color: color-mix(in srgb, currentColor 24%, transparent);
+      }
+    }
+
+    &:active::before {
+      background-color: color-mix(in srgb, currentColor 32%, transparent);
+    }
+  }
+
+  // The rank of a locked track can't be changed, so it is only a label
+  &.srt-track-disabled .srt-ironsworn-rank {
+    cursor: default;
+
+    &::before {
+      background-color: color-mix(in srgb, currentColor 12%, transparent);
+    }
+  }
+}
+
+// The gray words on the right side of a menu item (see menu.ts)
+.srt-menu-note {
+  float: right;
+  padding-left: 2em;
+  color: var(--text-muted);
+
+  // The check mark of the chosen item comes after the note. This leaves the
+  // same space on the other items, so that all notes line up.
+  .menu-item:not(.mod-checked) & {
+    margin-right: 24px;
+  }
+}
+
 // A clock: a circle of segments with small gaps in between. The segments are
 // drawn in `currentColor`: the color of the text around the clock, or the color
 // that was chosen for it.

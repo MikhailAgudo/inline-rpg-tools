@@ -1,6 +1,6 @@
 # Inline RPG Tools
 
-An Obsidian plugin that brings interactive, clickable inline RPG elements directly into your notes: **Dice Rolls**, **Counters**, **Progress Boxes**, **Clocks**, and **Tab Stops**.
+An Obsidian plugin that brings interactive, clickable inline RPG elements directly into your notes: **Dice Rolls**, **Counters**, **Progress Boxes**, **Ironsworn Progress Tracks**, **Clocks**, and **Tab Stops**.
 
 Inline elements are the primary feature and are enabled by default in both Live Preview and Reading views.
 
@@ -59,6 +59,30 @@ Visual checkable box tracks for tracking damage, harm, conditions, or clocks:
 - Right-click context menu lets you reset, clear, adjust maximum, or change colors.
 - By default, there is a small gap after every 5th box, so long rows are easier to count (can be toggled in settings).
 - Lock a track with a leading `!`: `` `!boxes: 1/5` `` (or use **Lock** in its context menu).
+
+---
+
+### ⚔️ Ironsworn Progress Tracks
+Progress tracks for vows, journeys and fights, as in Ironsworn and Starforged. Every track has ten boxes. One line in a box is a **tick**, and four ticks fill the box, which is one **progress**.
+
+- Write the rank and the number of ticks (0 to 40): `` `dangerous: 0` `` or `` `dangerous: 8/40` ``
+- The rank decides how much one click marks:
+
+  | Rank | One click marks |
+  | --- | --- |
+  | `` `troublesome: 0/40` `` | 3 progress (12 ticks) |
+  | `` `dangerous: 0/40` `` | 2 progress (8 ticks) |
+  | `` `formidable: 0/40` `` | 1 progress (4 ticks) |
+  | `` `extreme: 0/40` `` | 2 ticks |
+  | `` `epic: 0/40` `` | 1 tick |
+
+- Click any box that isn't full to mark progress. Quick clicks on the same box keep marking.
+- Click a full box to clear that box and everything after it: the first box clears the whole track, the second one leaves 1 progress. With a finger, the first tap shows what will be cleared, and a second tap clears it.
+- Shift-click takes one mark back.
+- Click the name of the rank to change it, or to clear the track. The progress stays the same when the rank changes.
+- Right-click context menu adds or removes single ticks, and changes the color and size: `` `dangerous,red,30: 8/40` ``
+- Full boxes are solid, because only those count when you roll against your progress.
+- Lock a track with a leading `!`: `` `!dangerous: 8/40` `` (or use **Lock** in its context menu).
 
 ---
 

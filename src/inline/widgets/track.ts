@@ -62,10 +62,10 @@ const MAX_BOXES = 200;
  * Boxes are drawn in groups of five. A long track only breaks onto the next
  * line between two groups.
  */
-const BOXES_PER_GROUP = 5;
+export const BOXES_PER_GROUP = 5;
 
 /** Box sizes in pixels. The default fits inside a line of normal text. */
-const TRACK_SIZES: SizeOptions = {
+export const TRACK_SIZES: SizeOptions = {
   minimum: 14,
   default: 18,
   small: 14,

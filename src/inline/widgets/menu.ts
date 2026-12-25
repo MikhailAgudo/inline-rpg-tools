@@ -9,11 +9,15 @@
  */
 
 import { Menu, MenuItem } from "obsidian";
+import { currentDocument } from "../../utils";
 import { ClickOrKeyEvent } from "./types";
 
 /** One clickable menu item, optionally with a submenu */
 export type MenuOption = {
   title: string;
+
+  /** A few words in gray, on the right side of the item */
+  note?: string;
 
   /** Show a check mark next to the title */
   checked?: boolean;
@@ -53,7 +57,9 @@ const addEntries = (menu: Menu, entries: MenuEntry[]) => {
 };
 
 const setUpItem = (item: MenuItemWithSubmenu, option: MenuOption) => {
-  item.setTitle(option.title);
+  item.setTitle(
+    option.note ? titleWithNote(option.title, option.note) : option.title,
+  );
 
   if (option.checked) {
     item.setChecked(true);
@@ -70,6 +76,20 @@ const setUpItem = (item: MenuItemWithSubmenu, option: MenuOption) => {
   if (option.submenu) {
     addEntries(item.setSubmenu(), option.submenu);
   }
+};
+
+/** A title with a note after it. The stylesheet moves the note to the right. */
+const titleWithNote = (title: string, note: string): DocumentFragment => {
+  const noteEl = currentDocument().createElement("span");
+  noteEl.className = "srt-menu-note";
+  noteEl.textContent = note;
+
+  // Menus in the style of the operating system only show the text, so there
+  // has to be a space in between
+  const fragment = new DocumentFragment();
+  fragment.append(title, " ", noteEl);
+
+  return fragment;
 };
 
 /**

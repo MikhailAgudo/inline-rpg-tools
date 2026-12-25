@@ -17,7 +17,7 @@ export interface InlineRpgToolsSettings {
   /** Counters and limited counters: `5`, `3/10` */
   inlineCount: boolean;
 
-  /** Progress tracks: `boxes: 1/5`, `circles: 2/6` */
+  /** Progress tracks: `boxes: 1/5`, `circles: 2/6`, `dangerous: 8/40` */
   inlineTrack: boolean;
 
   /** Progress clocks: `clock: 1/6` */
@@ -158,6 +158,7 @@ const TOGGLES: ToggleDefinition[] = [
     description: [
       "Dynamic Counter — `1`, `1/10` (with clickable + and - buttons)",
       "Progress boxes — `boxes: 1/5`, `b:1/5` (clickable boxes)",
+      "Ironsworn progress track — `dangerous: 8/40`, `epic: 0/40` (each click marks progress by rank)",
       "Progress clock — `clock: 1/6`, `c:1/6` (clickable countdown clock)",
       "Dice roller — any positive number of sides, e.g. `d3`, `d14`, `d100` (clickable dice rolls with advantage/modifiers)",
       "Tab stop — ` ` (alignment spacer)",
@@ -177,7 +178,8 @@ const TOGGLES: ToggleDefinition[] = [
   {
     setting: "inlineTrack",
     name: "Enable inline progress tracks",
-    description: "Progress boxes and circles — `boxes: 1/5`, `circles: 2/6`",
+    description:
+      "Progress boxes, circles and Ironsworn tracks — `boxes: 1/5`, `circles: 2/6`, `dangerous: 8/40`",
   },
   {
     setting: "inlineClock",

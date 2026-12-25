@@ -25,6 +25,9 @@ import {
   DICE_SEARCH_REGEX,
   DiceWidget,
   InteractiveWidget,
+  IRONSWORN_TRACK_REGEX,
+  IRONSWORN_TRACK_SEARCH_REGEX,
+  IronswornTrackWidget,
   LIMITED_COUNTER_REGEX,
   LIMITED_COUNTER_SEARCH_REGEX,
   LimitedCounterWidget,
@@ -45,7 +48,13 @@ export type WidgetSettings = {
 
 /** An element the user can click to change: dice, counters, tracks, clocks */
 type InteractiveElementDefinition = {
-  type: "dice" | "counter" | "limitedCounter" | "track" | "clock";
+  type:
+    | "dice"
+    | "counter"
+    | "limitedCounter"
+    | "track"
+    | "ironswornTrack"
+    | "clock";
 
   /** Matches the whole inline code span: "`3/10`" */
   regex: RegExp;
@@ -118,6 +127,15 @@ export const INLINE_ELEMENTS: InlineElementDefinition[] = [
     setting: "inlineTrack",
     createWidget: (markdown, { lockedBySettings, markEveryFifth }) =>
       new TrackWidget({ markdown, lockedBySettings, markEveryFifth }),
+  },
+  {
+    // `dangerous: 8/40`
+    type: "ironswornTrack",
+    regex: IRONSWORN_TRACK_REGEX,
+    searchRegex: IRONSWORN_TRACK_SEARCH_REGEX,
+    setting: "inlineTrack",
+    createWidget: (markdown, { lockedBySettings, markEveryFifth }) =>
+      new IronswornTrackWidget({ markdown, lockedBySettings, markEveryFifth }),
   },
   {
     // `clock: 2/6`

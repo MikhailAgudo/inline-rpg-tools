@@ -11,16 +11,21 @@
  */
 
 let lastClickPosition: { x: number; y: number } | null = null;
+let lastClickTime = 0;
 
 /** Call this when an element is clicked */
 export const rememberClick = (event: MouseEvent) => {
   lastClickPosition = { x: event.clientX, y: event.clientY };
+  lastClickTime = Date.now();
 };
 
 /** Call this when the mouse leaves an element */
 export const forgetClick = () => {
   lastClickPosition = null;
 };
+
+/** How long ago the last click was, in milliseconds */
+export const timeSinceLastClick = (): number => Date.now() - lastClickTime;
 
 /** Is this element in the place that was clicked last? */
 export const isWhereLastClickWas = (el: HTMLElement): boolean => {

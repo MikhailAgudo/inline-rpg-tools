@@ -9,6 +9,7 @@ export * from "./clock";
 export * from "./counter";
 export * from "./dice";
 export * from "./interactive-widget";
+export * from "./ironsworn-track";
 export * from "./limited-counter";
 export * from "./menu";
 export * from "./syntax";
