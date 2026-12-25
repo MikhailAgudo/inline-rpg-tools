@@ -164,54 +164,89 @@
   }
 }
 
+// A clock: a circle of segments with small gaps in between. The segments are
+// drawn in `currentColor`: the color of the text around the clock, or the color
+// that was chosen for it.
 .srt-clock {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  flex-grow: 0;
-  flex-shrink: 0;
-  vertical-align: bottom;
 
-  .srt-clock-btn {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    background: transparent !important;
-    cursor: pointer;
+  // Only as high as the text, so clocks never make a line (or the row of a
+  // table) taller. They reach a bit into the empty space above and below it.
+  height: 1em;
+  line-height: 1;
+  vertical-align: baseline;
+
+  // An invisible character (a zero-width space) in front of the clock. The
+  // browser lines it up with the words around the clock, which puts the middle
+  // of the clock at the middle of the text.
+  &::before {
+    content: "\200b";
+    width: 0;
   }
 
-  .srt-clock-svg {
+  // A clock that is larger than a line would cover the lines above and below.
+  // So these do make their line taller.
+  &.srt-clock-tall {
+    height: auto;
+    padding: 1px 0;
+  }
+
+  .srt-clock-btn {
+    position: relative;
+    flex-shrink: 0;
+    height: auto;
+    min-width: 0;
+    min-height: 0;
+    padding: 0;
+    border-radius: 50%;
     cursor: pointer;
 
-    circle,
-    path {
-      stroke: var(--text-muted);
+    color: inherit;
+    opacity: 1;
+    background: transparent !important;
+
+    // An invisible area around the clock that reacts to clicks and taps too
+    &::before {
+      content: "";
+      position: absolute;
+      inset: -1px -3px;
+    }
+  }
+
+  // Obsidian draws icons a bit see-through, which would make the colors faded
+  .srt-clock-svg {
+    opacity: 1;
+  }
+
+  // An empty segment: a light shade, which also works on colored backgrounds
+  // like callouts
+  .srt-clock-segment {
+    fill: currentColor;
+    fill-opacity: 0.2;
+    stroke: none;
+
+    // A filled segment
+    &.active {
+      fill-opacity: 1;
     }
 
-    circle[fill="currentColor"],
-    path[fill="currentColor"] {
-      fill: var(--text-normal);
+    // Pointing at a clock shows what a click will do. The segment that will be
+    // filled or emptied gets a shade in between.
+    &.srt-clock-preview {
+      fill-opacity: 0.45;
+    }
+
+    &.active.srt-clock-preview {
+      fill-opacity: 0.6;
     }
   }
 
   &.srt-clock-disabled {
     opacity: 0.7;
 
-    .srt-clock-btn,
-    .srt-clock-svg {
+    .srt-clock-btn {
       cursor: default;
-    }
-  }
-
-  .srt-clock-edit {
-    width: 24px;
-    height: 24px;
-    padding: 0;
-    margin-left: var(--size-2-2);
-    cursor: pointer;
-
-    svg {
-      color: var(--text-faint);
     }
   }
 }

@@ -10,7 +10,8 @@
  * size prefix: `smclock`, `lgc`.
  *
  * Click to fill the next segment, Shift-click to empty the last filled one.
- * Right-click for the menu.
+ * Pointing at the clock shows which segment a click will change. Right-click
+ * for the menu.
  */
 
 import { setTooltip } from "obsidian";
@@ -25,6 +26,7 @@ import {
   toCssColor,
 } from "./appearance";
 import { InteractiveWidget } from "./interactive-widget";
+import { forgetClick, isWhereLastClickWas, rememberClick } from "./last-click";
 import { createMenu, editMenuEntries, SEPARATOR } from "./menu";
 import {
   LEGACY_SIZE_PREFIX_SYNTAX,
@@ -55,16 +57,22 @@ const MIN_SEGMENTS = 1;
 /** With more segments, each one gets too thin to see */
 const MAX_SEGMENTS = 16;
 
-/** Clock sizes (the clock's width) in pixels */
+/**
+ * Clock sizes (the clock's width) in pixels. The default fits inside a line of
+ * normal text.
+ */
 const CLOCK_SIZES: SizeOptions = {
   minimum: 10,
-  default: 50,
-  small: 40,
-  large: 80,
+  default: 22,
+  small: 16,
+  large: 44,
 };
 
-/** Width of the clock's outline in pixels */
-const OUTLINE_WIDTH = 1.25;
+/** How high a line of normal text is in Obsidian, in pixels */
+const LINE_HEIGHT = 24;
+
+/** Width of the see-through gap between two segments, in pixels */
+const GAP_WIDTH = 1.5;
 
 const DEGREES_TO_RADIANS = Math.PI / 180;
 
@@ -81,6 +89,9 @@ export class ClockWidget extends InteractiveWidget {
   // Created by `generateDOM`, which always runs before these are used
   btnEl!: HTMLElement;
   svgEl!: SVGElement;
+
+  /** One shape for each segment, clockwise from 12 o'clock */
+  segmentEls: SVGElement[] = [];
 
   protected readonly lockedCssClass = "srt-clock-disabled";
 
@@ -128,82 +139,79 @@ export class ClockWidget extends InteractiveWidget {
     }
 
     this.value = clamp(newValue, 0, this.max);
-    setTooltip(this.el, this.value.toString(), { delay: 0 });
-    this.drawClockFace();
+    this.updateSegments();
 
     return true;
   }
 
-  /** Draw the segments, filled or empty, and the outline */
-  private drawClockFace() {
-    this.svgEl.empty();
+  /** Draw every segment. `updateSegments` then shows which are filled. */
+  private drawSegments() {
+    const radius = this.size / 2;
 
-    const center = this.size / 2;
+    for (let index = 0; index < this.max; index++) {
+      // A clock with one segment is a whole circle
+      const segmentEl =
+        this.max === 1
+          ? this.svgEl.createSvg("circle", {
+              attr: { cx: radius, cy: radius, r: radius },
+            })
+          : this.svgEl.createSvg("path", {
+              attr: { d: segmentPath(radius, index, this.max) },
+            });
 
-    // Leave room inside the SVG for the outline
-    const radius = center - 2;
+      segmentEl.classList.add("srt-clock-segment");
+      this.segmentEls.push(segmentEl);
+    }
+  }
 
-    // A custom color replaces the theme's color for filled segments
-    const fillColor = this.color ? toCssColor(this.color) : "";
+  /** Fill the first `value` segments and empty the rest */
+  private updateSegments() {
+    this.segmentEls.forEach((segmentEl, index) => {
+      segmentEl.classList.toggle("active", index < this.value);
+    });
 
-    // A clock with one segment is a single circle
-    if (this.max <= 1) {
-      const isFilled = this.value > 0;
-      const circleEl = this.svgEl.createSvg("circle", {
-        attr: {
-          cx: center,
-          cy: center,
-          r: radius,
-          fill: isFilled ? "currentColor" : "none",
-          stroke: "currentColor",
-          "stroke-width": OUTLINE_WIDTH,
-        },
-      });
+    // Hovering the clock shows its value
+    setTooltip(this.el, `${this.value} of ${this.max}`, { delay: 0 });
 
-      if (fillColor && isFilled) {
-        circleEl.style.fill = fillColor;
-      }
+    // The preview has come true, or is out of date
+    this.hidePreview();
+  }
 
+  /** Mark the segment that a click will fill, or a Shift-click will empty */
+  private showPreview(isShiftHeld: boolean) {
+    // Right after a click, show the result of that click
+    if (this.isLocked || isWhereLastClickWas(this.btnEl)) {
       return;
     }
 
-    const degreesPerSegment = 360 / this.max;
+    // On a full clock there is no next segment, so nothing gets marked
+    const nextEmpty = this.value;
+    const lastFilled = this.value - 1;
+    const segmentToChange = isShiftHeld ? lastFilled : nextEmpty;
 
-    for (let index = 0; index < this.max; index++) {
-      const isFilled = index < this.value;
-      const segmentEl = this.svgEl.createSvg("path", {
-        attr: {
-          d: segmentPath(center, radius, index, degreesPerSegment),
-          fill: isFilled ? "currentColor" : "none",
-          stroke: "currentColor",
-        },
-      });
-
-      if (fillColor && isFilled) {
-        segmentEl.style.fill = fillColor;
-      }
-    }
-
-    // The outline goes on top, so the segments' edges don't make it uneven
-    this.svgEl.createSvg("circle", {
-      attr: {
-        cx: center,
-        cy: center,
-        r: radius,
-        fill: "none",
-        stroke: "currentColor",
-        "stroke-width": OUTLINE_WIDTH,
-      },
+    this.segmentEls.forEach((segmentEl, index) => {
+      segmentEl.classList.toggle(
+        "srt-clock-preview",
+        index === segmentToChange,
+      );
     });
+  }
+
+  private hidePreview() {
+    for (const segmentEl of this.segmentEls) {
+      segmentEl.classList.remove("srt-clock-preview");
+    }
   }
 
   generateDOM({ onFocus, onChange, doc }: DomOptions) {
     this.el = createRootElement(doc);
     this.el.classList.add("srt-clock");
+    this.el.classList.toggle("srt-clock-tall", this.size > LINE_HEIGHT);
     this.updateLockedClass();
 
-    // Hovering the clock shows how many segments are filled
-    setTooltip(this.el, this.value.toString(), { delay: 0 });
+    // The stylesheet draws the segments in the color of the text around them,
+    // or in the color that was chosen for this clock
+    this.el.style.color = this.color ? toCssColor(this.color) : "";
 
     this.btnEl = this.el.createEl("button");
     this.btnEl.classList.add("clickable-icon", "srt-clock-btn");
@@ -215,11 +223,23 @@ export class ClockWidget extends InteractiveWidget {
         height: this.size,
       },
     });
-    this.drawClockFace();
+    this.segmentEls = [];
+    this.drawSegments();
+    this.updateSegments();
+
+    // Also while the mouse moves, because Shift may be pressed or released
+    // when the mouse is already on the clock
+    this.btnEl.onmouseenter = (event) => this.showPreview(event.shiftKey);
+    this.btnEl.onmousemove = (event) => this.showPreview(event.shiftKey);
+    this.btnEl.onmouseleave = () => {
+      forgetClick();
+      this.hidePreview();
+    };
 
     // Click: fill the next segment. Shift-click: empty the last one.
     this.btnEl.onclick = (event) => {
       stopEvent(event);
+      rememberClick(event);
 
       const amount = event.shiftKey ? -1 : 1;
       if (this.changeValue(amount)) {
@@ -283,30 +303,47 @@ export class ClockWidget extends InteractiveWidget {
 }
 
 /**
- * The SVG path of one pie-slice segment. Segment 0 starts at 12 o'clock and
- * the segments go clockwise.
+ * The SVG path of one segment: a slice of a pie. Segment 0 starts at 12 o'clock
+ * and the segments go clockwise.
+ *
+ * Each slice is a bit narrower than its share of the circle. That leaves gaps
+ * of `GAP_WIDTH` between the slices, through which the background shows.
  */
 const segmentPath = (
-  center: number,
   radius: number,
   index: number,
-  degreesPerSegment: number,
+  segmentCount: number,
 ): string => {
-  // Angles in degrees, counted counter-clockwise from 3 o'clock as in math
-  // class, so 12 o'clock is 90°. Going clockwise means going down from 90°.
-  const startAngle = 90 - index * degreesPerSegment;
-  const endAngle = 90 - (index + 1) * degreesPerSegment;
+  // Angles in degrees, clockwise from 12 o'clock
+  const degreesPerSegment = 360 / segmentCount;
+  const startAngle = index * degreesPerSegment;
+  const endAngle = startAngle + degreesPerSegment;
+  const middleAngle = (startAngle + endAngle) / 2;
 
-  const pointOnCircle = (angle: number): string => {
-    const x = center + Math.cos(angle * DEGREES_TO_RADIANS) * radius;
+  const pointAt = (angle: number, distanceFromCenter: number): string => {
+    const radians = angle * DEGREES_TO_RADIANS;
+    const x = radius + Math.sin(radians) * distanceFromCenter;
 
-    // SVG's y axis points down, so the sine is subtracted
-    const y = center - Math.sin(angle * DEGREES_TO_RADIANS) * radius;
+    // SVG's y axis points down, so the cosine is subtracted
+    const y = radius - Math.cos(radians) * distanceFromCenter;
 
     return `${x} ${y}`;
   };
 
-  // From the center out to the end edge, along the circle back to the
-  // start edge, and back to the center
-  return `M${center} ${center} ${pointOnCircle(endAngle)} A${radius} ${radius} 0 0 0 ${pointOnCircle(startAngle)}Z`;
+  // Every slice gives up half a gap on both of its straight sides. At the edge
+  // of the circle, that takes this many degrees off each side...
+  const halfGap = GAP_WIDTH / 2;
+  const gapAngle = Math.asin(halfGap / radius) / DEGREES_TO_RADIANS;
+
+  // ...and it moves the tip of the slice away from the center. The thinner the
+  // slice, the further its tip moves.
+  const halfSliceAngle = (degreesPerSegment / 2) * DEGREES_TO_RADIANS;
+  const tipDistance = halfGap / Math.sin(halfSliceAngle);
+
+  const tip = pointAt(middleAngle, tipDistance);
+  const arcStart = pointAt(startAngle + gapAngle, radius);
+  const arcEnd = pointAt(endAngle - gapAngle, radius);
+
+  // From the tip out to the circle, clockwise along it, and back to the tip
+  return `M${tip} L${arcStart} A${radius} ${radius} 0 0 1 ${arcEnd}Z`;
 };

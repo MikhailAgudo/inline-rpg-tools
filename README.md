@@ -68,8 +68,9 @@ PbtA / Blades in the Dark style circular segmented countdown clocks:
 - Standard clock: `` `clock: 1/6` `` or `` `c:1/6` ``
 - Small clock: `` `smclock: 1/4` `` or `` `sc:1/4` ``
 - Large clock: `` `lgclock: 0/8` `` or `` `lc:0/8` ``
-- Click to advance segments.
-- Right-click context menu to change segment count, color, clear, fill, or convert tracker style.
+- Click to fill the next segment, Shift-click to empty the last filled one. Pointing at a clock shows which segment a click will change.
+- Right-click context menu to fill or reset the clock, or change its color and size.
+- Clocks fit inside a line of text. Large ones make their line taller. Any size in pixels works too: `` `clock,60: 1/6` ``
 - Lock a clock with a leading `!`: `` `!clock: 1/6` `` (or use **Lock** in its context menu).
 
 ---

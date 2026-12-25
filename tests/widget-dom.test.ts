@@ -111,7 +111,6 @@ describe("progress widget DOM interactions", () => {
     clock.generateDOM({ onChange });
 
     expect(clock.svgEl.querySelectorAll("path")).toHaveLength(4);
-    expect(clock.svgEl.querySelectorAll("circle")).toHaveLength(1);
     fire(clock.btnEl.onclick);
     expect(clock.value).toBe(2);
     fire(clock.btnEl.onclick, { shiftKey: true });
@@ -141,15 +140,15 @@ describe("progress widget DOM interactions", () => {
 
     const sizeMenu = menuItem("Size").submenu as MockMenu;
     menuItem("Large", sizeMenu).click?.(new MouseEvent("click"));
-    expect(clock.size).toBe(80);
+    expect(clock.size).toBe(44);
     menuItem("Increase", sizeMenu).click?.(new MouseEvent("click"));
-    expect(clock.size).toBe(88);
+    expect(clock.size).toBe(52);
     menuItem("Decrease", sizeMenu).click?.(new MouseEvent("click"));
-    expect(clock.size).toBe(80);
+    expect(clock.size).toBe(44);
     menuItem("Default", sizeMenu).click?.(new MouseEvent("click"));
-    expect(clock.size).toBe(50);
+    expect(clock.size).toBe(22);
     menuItem("Small", sizeMenu).click?.(new MouseEvent("click"));
-    expect(clock.size).toBe(40);
+    expect(clock.size).toBe(16);
 
     menuItem("Edit").click?.(new MouseEvent("click"));
 

@@ -27,6 +27,7 @@ import {
   toCssColor,
 } from "./appearance";
 import { InteractiveWidget } from "./interactive-widget";
+import { forgetClick, isWhereLastClickWas, rememberClick } from "./last-click";
 import { createMenu, editMenuEntries, MenuEntry, SEPARATOR } from "./menu";
 import {
   LEGACY_SIZE_PREFIX_SYNTAX,
@@ -69,24 +70,6 @@ const TRACK_SIZES: SizeOptions = {
   default: 18,
   small: 14,
   large: 38,
-};
-
-/**
- * Where on the screen a box was last clicked, until the mouse leaves that box.
- *
- * Reading view draws the note again after a click, and the browser then says
- * that the mouse "entered" the new box. This tells us it was there all along.
- */
-let lastClickPosition: { x: number; y: number } | null = null;
-
-const isWhereLastClickWas = (boxEl: HTMLElement): boolean => {
-  if (!lastClickPosition) {
-    return false;
-  }
-
-  const { x, y } = lastClickPosition;
-
-  return boxEl.ownerDocument.elementFromPoint(x, y) === boxEl;
 };
 
 export type TrackShape = "boxes" | "circles";
@@ -167,8 +150,7 @@ export class TrackWidget extends InteractiveWidget {
 
   /** Mark the boxes that a click on this box will fill or empty */
   private showPreview(index: number) {
-    // Right after a click, show the result of that click. The preview of the
-    // next one would make it look as if the click didn't work.
+    // Right after a click, show the result of that click
     if (this.isLocked || isWhereLastClickWas(this.btnEls[index])) {
       return;
     }
@@ -249,13 +231,13 @@ export class TrackWidget extends InteractiveWidget {
       setTooltip(boxEl, `${index + 1} of ${this.max}`, { delay: 0 });
       boxEl.onmouseenter = () => this.showPreview(index);
       boxEl.onmouseleave = () => {
-        lastClickPosition = null;
+        forgetClick();
         this.hidePreview();
       };
 
       boxEl.onclick = (event) => {
         stopEvent(event);
-        lastClickPosition = { x: event.clientX, y: event.clientY };
+        rememberClick(event);
 
         if (this.clickBox(index)) {
           onChange?.(event);

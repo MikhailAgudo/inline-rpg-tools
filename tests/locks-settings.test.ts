@@ -53,8 +53,8 @@ describe("inline element locks", () => {
     expect(t.toMarkdown("`")).toBe("`!boxes: 1/5`");
     const k = new ClockWidget({ markdown: "`!smclock: 1/6`" });
     k.generateDOM({}); k.btnEl.onclick!(ev()); expect(k.value).toBe(1);
-    expect(k.size).toBe(40);
-    expect(k.toMarkdown("`")).toBe("`!clock,40: 1/6`");
+    expect(k.size).toBe(16);
+    expect(k.toMarkdown("`")).toBe("`!clock,16: 1/6`");
     k.btnEl.oncontextmenu!(ev()); menuItem("Lock").click(ev());
     k.btnEl.onclick!(ev()); expect(k.value).toBe(2);
     const g = new ClockWidget({ markdown: "`clock: 1/6`", lockedBySettings: true });

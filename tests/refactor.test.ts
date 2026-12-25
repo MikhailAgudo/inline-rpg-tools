@@ -101,9 +101,9 @@ describe("Live Preview redraws widgets after style changes", () => {
     const sizes = menuItem(lastMenu(), "Size").submenu;
     menuItem(sizes, "Large").click(click());
 
-    expect(view.state.doc.toString()).toBe("`clock,80: 1/4` tail");
+    expect(view.state.doc.toString()).toBe("`clock,44: 1/4` tail");
     const svg = view.contentDOM.querySelector(".srt-clock-svg") as SVGElement;
-    expect(svg.getAttribute("width")).toBe("80");
+    expect(svg.getAttribute("width")).toBe("44");
   });
 
   it("draws a track again after its shape changes", () => {
