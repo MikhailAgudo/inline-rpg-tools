@@ -221,6 +221,12 @@ const TRIANGLE_LIFT = 0.03;
 /** Space between a die's outline and the edge of its SVG, for the stroke */
 const OUTLINE_INSET = 3;
 
+/**
+ * Empty space on the left and right of a die, in pixels, so that it doesn't
+ * touch the text next to it
+ */
+const SIDE_SPACE = 1;
+
 const toRadians = (degrees: number): number => (degrees * Math.PI) / 180;
 
 /** A corner of a die's outline, in pixels from the die's center */
@@ -673,6 +679,22 @@ export class DiceWidget extends InteractiveWidget {
     });
   }
 
+  /**
+   * How wide a die of this size really is. Most shapes are narrower than they
+   * are high: a d6, for example, is a square whose corners just fit inside a
+   * circle. Without this, there would be gaps next to those dice.
+   *
+   * Both sides get the same width, so the number stays in the middle.
+   */
+  private drawnWidth(drawnSize: number): number {
+    const farthestCorner = Math.max(
+      ...this.corners(drawnSize).map(({ x }) => Math.abs(x)),
+    );
+    const halfStroke = this.strokeWidth(drawnSize) / 2;
+
+    return 2 * (farthestCorner + halfStroke + SIDE_SPACE);
+  }
+
   /** The corners of this die's outline, as angles in degrees */
   private cornerAngles(): number[] {
     if (this.dieType === "fudge") {
@@ -725,27 +747,32 @@ export class DiceWidget extends InteractiveWidget {
   /** Draw the die's outline, with room for `characterRoom` characters */
   private drawDie() {
     const { drawnSize, numberSize } = this.chooseDrawnSize();
-    const center = drawnSize / 2;
+    const drawnWidth = this.drawnWidth(drawnSize);
 
     // The stylesheet works out the final size from these, because it knows
     // the size of the text around the die (see .srt-dice-btn-container)
     const { style } = this.dieEl;
-    style.setProperty("--srt-dice-drawn-size", `${drawnSize}`);
+    style.setProperty("--srt-dice-drawn-width", drawnWidth.toFixed(2));
     style.setProperty("--srt-dice-number-size", `${numberSize}`);
 
+    const centerX = drawnWidth / 2;
+    const centerY = drawnSize / 2;
     const points = this.corners(drawnSize).map(
-      ({ x, y }) => `${(center + x).toFixed(4)} ${(center + y).toFixed(4)}`,
+      ({ x, y }) => `${(centerX + x).toFixed(4)} ${(centerY + y).toFixed(4)}`,
     );
 
     this.dieEl.classList.toggle("srt-dice-uncolored", !this.color);
 
     for (const svgEl of [this.svgEl, this.frontSvgEl]) {
       svgEl.empty();
-      svgEl.setAttribute("viewBox", `0 0 ${drawnSize} ${drawnSize}`);
+      svgEl.setAttribute(
+        "viewBox",
+        `0 0 ${drawnWidth.toFixed(2)} ${drawnSize}`,
+      );
 
       // The stylesheet overrides these. They keep the size normal for dice
       // still on screen after the plugin, and its styles, are turned off.
-      svgEl.setAttribute("width", `${drawnSize}`);
+      svgEl.setAttribute("width", drawnWidth.toFixed(2));
       svgEl.setAttribute("height", `${drawnSize}`);
 
       // The outline has the color of the text (see .srt-dice-svg in the

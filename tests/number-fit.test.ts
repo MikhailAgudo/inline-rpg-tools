@@ -18,9 +18,16 @@ const drawDice = (markdown: string): DiceWidget => {
 const readVariable = (markdown: string, name: string): number =>
   parseFloat(drawDice(markdown).dieEl.style.getPropertyValue(name));
 
-/** How large the die is drawn, in pixels */
-const drawnSize = (markdown: string) =>
-  readVariable(markdown, "--srt-dice-drawn-size");
+/** How large (high) the die is drawn, in pixels */
+const drawnSize = (markdown: string) => {
+  const viewBox = drawDice(markdown).svgEl.getAttribute("viewBox") ?? "";
+
+  return parseFloat(viewBox.split(" ")[3]);
+};
+
+/** How much room the die takes up on its line, in pixels */
+const drawnWidth = (markdown: string) =>
+  readVariable(markdown, "--srt-dice-drawn-width");
 
 /** The largest text size, in pixels, at which the number fits the die */
 const numberSize = (markdown: string) =>
@@ -75,6 +82,44 @@ describe("Dice that make room for their numbers", () => {
 
   it("doesn't change the size saved in the note", () => {
     expect(drawDice("d100: 42").toMarkdown("`")).toBe("`d100: 42`");
+  });
+});
+
+describe("Dice without empty space beside them", () => {
+  /** The left and right edge of the drawn shape, including its stroke */
+  const shapeEdges = (markdown: string) => {
+    const path = drawDice(markdown).svgEl.querySelector("path");
+    const halfStroke = parseFloat(path?.getAttribute("stroke-width") ?? "") / 2;
+
+    // "M1 2L3 4L5 6Z" → the first number of every corner
+    const corners = (path?.getAttribute("d") ?? "").match(/[\d.]+ [\d.]+/g);
+    const xs = (corners ?? []).map((corner) => parseFloat(corner));
+
+    return {
+      left: Math.min(...xs) - halfStroke,
+      right: Math.max(...xs) + halfStroke,
+    };
+  };
+
+  it.each(["d4", "d6", "d8", "d10", "d12", "d20", "d100", "3d4", "4dF"])(
+    "leaves one pixel on both sides of %s",
+    (formula) => {
+      const { left, right } = shapeEdges(formula);
+
+      expect(left).toBeCloseTo(1, 1);
+      expect(right).toBeCloseTo(drawnWidth(formula) - 1, 1);
+    },
+  );
+
+  it("keeps uneven shapes inside their room, with the number in the middle", () => {
+    const { left, right } = shapeEdges("d17");
+
+    expect(left).toBeGreaterThanOrEqual(0.95);
+    expect(right).toBeLessThanOrEqual(drawnWidth("d17") - 0.95);
+  });
+
+  it("makes a d6 narrower than it is high", () => {
+    expect(drawnWidth("d6")).toBeLessThan(drawnSize("d6"));
   });
 });
 
