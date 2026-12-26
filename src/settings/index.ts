@@ -11,7 +11,7 @@ export interface InlineRpgToolsSettings {
   /** Master switch for all inline elements */
   inlineEnabled: boolean;
 
-  /** Dice rollers: `d20`, `2d6+3`, `4d6kh3` */
+  /** Dice, cards and dominoes: `d20`, `2d6+3`, `4d6kh3`, `3dC`, `dD` */
   inlineDice: boolean;
 
   /** Counters and limited counters: `5`, `3/10` */
@@ -178,8 +178,10 @@ const TOGGLES: ToggleDefinition[] = [
   {
     setting: "inlineDice",
     name: "Enable inline dice",
-    description:
+    description: [
       "Dice rollers — `d20`, `2d6+3`, `4d6kh3`, `1d4!`, `3d6sa3`, `d20 >= 15`",
+      "Cards and dominoes — `dC`, `3dC`, `dD`",
+    ],
   },
   {
     setting: "inlineCount",
@@ -206,7 +208,7 @@ const TOGGLES: ToggleDefinition[] = [
     setting: "inlineLocked",
     name: "Lock all inline elements",
     description:
-      "Prevent dice, counters, progress tracks, and clocks from being changed, without adding ! to their markdown",
+      "Prevent dice, cards, dominoes, counters, progress tracks, and clocks from being changed, without adding ! to their markdown",
   },
   {
     setting: "inlineProgressHighlight",

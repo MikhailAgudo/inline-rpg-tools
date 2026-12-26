@@ -567,6 +567,135 @@
   margin-bottom: -0.75em;
 }
 
+// Playing cards and dominoes. They are drawn in `currentColor`: the color of the
+// text around them, or the color that was chosen for them.
+.srt-draw {
+  cursor: pointer;
+
+  .srt-draw-item {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+
+    // Only as high as the text, so cards never make a line (or the row of a
+    // table) taller. They reach a bit into the empty space above and below it.
+    height: 1em;
+    line-height: 1;
+    vertical-align: baseline;
+
+    min-width: 0;
+    min-height: 0;
+    margin: 0 3px 0 0;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    box-shadow: none;
+    font-size: 1em;
+    cursor: inherit;
+
+    color: inherit;
+    opacity: 1;
+    background: transparent !important;
+
+    &:last-child {
+      margin-right: 0;
+    }
+
+    // An invisible character (a zero-width space) in front of the card. The
+    // browser lines it up with the words around the card, which puts the middle
+    // of the card at the middle of the text.
+    &::before {
+      content: "\200b";
+      width: 0;
+    }
+
+    // An invisible area as high as the line that reacts to clicks and taps too,
+    // so there are no dead spots between the cards
+    &::after {
+      content: "";
+      position: absolute;
+      inset: -0.25em -1.5px;
+    }
+  }
+
+  // Hearts and diamonds, unless a color was chosen
+  .srt-draw-red {
+    color: var(--color-red);
+  }
+
+  // Cards that are larger than a line would cover the lines above and below. So
+  // these do make their line taller.
+  &.srt-draw-tall .srt-draw-item {
+    height: auto;
+    padding: 3px 0;
+    vertical-align: middle;
+
+    &::after {
+      inset: 0 -1.5px;
+    }
+  }
+
+  // The plugin sets the width and height, in "units" (see drawPicture in
+  // draw.ts). A unit is 1 pixel, until the text around the card gets larger than
+  // normal. From there on the card grows with the text, like dice do.
+  .srt-draw-svg {
+    --srt-draw-unit: max(1px, 1em / 16);
+
+    display: block;
+    flex-shrink: 0;
+    width: calc(var(--srt-draw-width) * var(--srt-draw-unit));
+    height: calc(var(--srt-draw-height) * var(--srt-draw-unit));
+
+    // Obsidian draws icons a bit see-through, which would make the colors faded
+    opacity: 1;
+  }
+
+  // The card or tile itself
+  .srt-draw-body {
+    fill: currentColor;
+    stroke: none;
+  }
+
+  // Ranks, suits and dots have the color of the note behind the card
+  .srt-draw-mark {
+    fill: var(--background-primary);
+    stroke: none;
+    font-weight: 600;
+  }
+
+  // The line between the halves of a domino, and the frame on a face-down card
+  .srt-draw-line {
+    fill: none;
+    stroke: var(--background-primary);
+    stroke-width: 1.2;
+    stroke-opacity: 0.75;
+  }
+
+  // Cards get lighter under the mouse, and a bit more while they are pressed.
+  // All of them do, because a click draws all of them again.
+  &:not(.srt-draw-disabled) {
+    // Phones keep "hovering" over the card that was tapped last
+    @media (hover: hover) {
+      &:hover .srt-draw-body {
+        fill-opacity: 0.8;
+      }
+    }
+
+    &:active .srt-draw-body {
+      fill-opacity: 0.65;
+    }
+  }
+
+  // Only the card gets lighter, so what is on it stays easy to read
+  &.srt-draw-disabled {
+    cursor: default;
+
+    .srt-draw-body {
+      fill-opacity: 0.7;
+    }
+  }
+}
+
 // A tab stop holds one real tab character for each of its spaces. The browser
 // makes each tab end at the next multiple of `tab-size`, counted from the
 // left edge of the text.

@@ -24,6 +24,9 @@ import {
   DICE_REGEX,
   DICE_SEARCH_REGEX,
   DiceWidget,
+  DRAW_REGEX,
+  DRAW_SEARCH_REGEX,
+  DrawWidget,
   InteractiveWidget,
   IRONSWORN_TRACK_REGEX,
   IRONSWORN_TRACK_SEARCH_REGEX,
@@ -46,10 +49,11 @@ export type WidgetSettings = {
   markEveryFifth: boolean;
 };
 
-/** An element the user can click to change: dice, counters, tracks, clocks */
+/** An element the user can click to change: dice, cards, counters, clocks... */
 type InteractiveElementDefinition = {
   type:
     | "dice"
+    | "draw"
     | "counter"
     | "limitedCounter"
     | "track"
@@ -100,6 +104,15 @@ export const INLINE_ELEMENTS: InlineElementDefinition[] = [
     setting: "inlineDice",
     createWidget: (markdown, { lockedBySettings }) =>
       new DiceWidget({ markdown, lockedBySettings }),
+  },
+  {
+    // `3dC: K♥, 7♠, 10♦`, `dD: 3-5`
+    type: "draw",
+    regex: DRAW_REGEX,
+    searchRegex: DRAW_SEARCH_REGEX,
+    setting: "inlineDice",
+    createWidget: (markdown, { lockedBySettings }) =>
+      new DrawWidget({ markdown, lockedBySettings }),
   },
   {
     // `3`

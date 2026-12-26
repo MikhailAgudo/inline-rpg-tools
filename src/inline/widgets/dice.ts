@@ -44,6 +44,7 @@ import {
 } from "./appearance";
 import { InteractiveWidget } from "./interactive-widget";
 import { createMenu, editMenuEntries, SEPARATOR } from "./menu";
+import { playRollAnimation } from "./roll-animation";
 import {
   codeContent,
   LEGACY_SIZE_PREFIX_SYNTAX,
@@ -101,13 +102,6 @@ const DICE_SIZES: SizeOptions = {
   small: 26,
   large: 44,
 };
-
-/**
- * The rolling animation: wait this many milliseconds, then show the next
- * random face. The waits get longer, so the die seems to slow down. The
- * face shown after the last wait is the real roll.
- */
-const ROLL_ANIMATION_DELAYS = [30, 30, 30, 45, 45, 60, 80];
 
 /**
  * During the animation, a face equal to the one on screen is rolled again
@@ -564,21 +558,14 @@ export class DiceWidget extends InteractiveWidget {
 
     this.isRolling = true;
 
-    const showFrame = (frame: number) => {
-      const isFinalFrame = frame === ROLL_ANIMATION_DELAYS.length - 1;
+    playRollAnimation((isFinalFrame) => {
       this.roll(isFinalFrame);
 
       if (isFinalFrame) {
         this.isRolling = false;
         onChange?.(event);
-        return;
       }
-
-      const nextFrame = frame + 1;
-      setTimeout(() => showFrame(nextFrame), ROLL_ANIMATION_DELAYS[nextFrame]);
-    };
-
-    setTimeout(() => showFrame(0), ROLL_ANIMATION_DELAYS[0]);
+    });
   }
 
   // -------------------------------------------------------------------------

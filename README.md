@@ -1,6 +1,6 @@
 # Inline RPG Tools
 
-An Obsidian plugin that brings interactive, clickable inline RPG elements directly into your notes: **Dice Rolls**, **Counters**, **Progress Boxes**, **Ironsworn Progress Tracks**, **Clocks**, and **Tab Stops**.
+An Obsidian plugin that brings interactive, clickable inline RPG elements directly into your notes: **Dice Rolls**, **Cards and Dominoes**, **Counters**, **Progress Boxes**, **Ironsworn Progress Tracks**, **Clocks**, and **Tab Stops**.
 
 Inline elements are the primary feature and are enabled by default in both Live Preview and Reading views.
 
@@ -35,6 +35,31 @@ Write dice notation in inline code, and it renders as an interactive dice button
 - Lock a die with a leading `!`: `` `!d20` ``.
 - Left click rolls a new value.
 - Right click / long-press opens a menu with additional options (reroll, color selection, advantage toggle, modifiers).
+
+---
+
+### 🃏 Cards and Dominoes (Clickable Draws)
+Written like dice, but drawn from a shuffled deck or a set of dominoes. Every card is in the deck once, so cards drawn together are always different:
+
+| Write | To draw |
+| --- | --- |
+| `` `dC` `` | A card from a deck of 52 |
+| `` `3dC` `` | Three cards from the same deck |
+| `` `dC54` `` | A card from a deck with two jokers |
+| `` `dD` `` | A domino from a double-six set |
+| `` `3dD` `` | Three dominoes from the same set |
+| `` `dD9` ``, `` `dD12` `` | A domino from a double-nine or double-twelve set |
+
+- Click to draw. Every click shuffles everything back in first, so two separate draws in a note can show the same card.
+- The note saves what was drawn: `` `3dC: K♥, 7♠, 10♦` ``, `` `dD: 3-5` ``. To type cards yourself, letters work too: `` `2dC: KH, 10S` ``.
+- Right-click / long-press opens a menu:
+  - **Draw one more** keeps your cards and adds one that isn't there yet.
+  - **Turn face down** puts everything back.
+  - **With jokers** (cards) and **Set** (dominoes) choose what is in the set.
+- Hearts and diamonds are red. A chosen color is used for all cards: `` `3dC,blue` ``
+- Cards and dominoes fit inside a line of text. **Large** in the menu makes them, and their line, taller. Any larger size in pixels works too: `` `dC,80` ``
+- Pointing at a draw shows it in words, and the total of all dots on dominoes.
+- Lock a draw with a leading `!`: `` `!dC: K♥` `` (or use **Lock** in its context menu).
 
 ---
 
@@ -112,7 +137,7 @@ Armor ` ` `16`
 ## Settings
 
 - **Enable inline elements**: Toggle inline processing on or off (Enabled by default).
-- **Enable inline dice / counters / progress tracks / clocks / tab stops**: Toggle each element type individually (all enabled by default).
+- **Enable inline dice / counters / progress tracks / clocks / tab stops**: Toggle each element type individually (all enabled by default). Cards and dominoes belong to the dice.
 - **Lock all inline elements**: Prevent every interactive element from changing, without adding `!` to the markdown (Disabled by default).
 - **Group progress boxes by five**: Leave a small gap after every 5th box, so long rows are easier to count (Enabled by default).
 - **Tab stop width**: How far each space in a tab stop jumps, from 10 to 100 pixels. A larger number makes wider columns (30 by default).
