@@ -11,6 +11,7 @@ import {
   widgetSettingsFrom,
 } from "../registry";
 import { TabStopWidget } from "../widgets/tab-stop";
+import { findLiveTableCell } from "./live-table";
 import { ReadingViewWidget } from "./widget";
 
 /** What the post-processor needs from the plugin */
@@ -88,6 +89,7 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
     }
 
     const sectionLines = sectionLinesOf(sectionEl, context);
+    const liveTableCell = findLiveTableCell(sectionEl, context);
     const widgetSettings = widgetSettingsFrom(settings);
 
     // How many elements of each type came before, so each widget knows
@@ -125,6 +127,7 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
         app: plugin.app,
         file,
         sectionLines,
+        liveTableCell,
         index: takeNextIndex(definition.type),
         searchRegex: definition.searchRegex,
         markdown,

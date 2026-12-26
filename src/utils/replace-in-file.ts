@@ -16,7 +16,7 @@
 import { TFile, Vault } from "obsidian";
 
 /** One place in the note where the search pattern matched. */
-type ElementMatch = {
+export type ElementMatch = {
   /** Line number, counted from 0. */
   line: number;
 
@@ -27,10 +27,8 @@ type ElementMatch = {
   text: string;
 };
 
-export type ReplaceInFileOptions = {
-  vault: Vault;
-  file: TFile;
-
+/** How to find one element in the lines of a note */
+export type ElementLocation = {
   /**
    * First and last line (counted from 0) of the section that holds the
    * element. Pass -1 for both when the section isn't known.
@@ -40,9 +38,6 @@ export type ReplaceInFileOptions = {
 
   /** Pattern that matches every element of this type. */
   regex: RegExp;
-
-  /** The markdown that replaces the element. */
-  newValue: string;
 
   /**
    * Which match inside the section is the element: 0 for the first element
@@ -55,6 +50,14 @@ export type ReplaceInFileOptions = {
    * to double-check that we're about to change the right element.
    */
   expectedText?: string;
+};
+
+export type ReplaceInFileOptions = ElementLocation & {
+  vault: Vault;
+  file: TFile;
+
+  /** The markdown that replaces the element. */
+  newValue: string;
 };
 
 /**
@@ -76,11 +79,9 @@ export type ReplaceInFileOptions = {
 export const replaceInFile = (
   options: ReplaceInFileOptions,
 ): Promise<boolean> => {
-  const linesAreKnown = options.lineStart >= 0 && options.lineEnd >= 0;
-
   // Without a line range, the only safe way to find the element is by its
   // exact text. Without that either, there is nothing we can safely do.
-  if (!linesAreKnown && options.expectedText === undefined) {
+  if (!hasKnownLines(options) && options.expectedText === undefined) {
     return Promise.resolve(false);
   }
 
@@ -92,8 +93,7 @@ export const replaceInFile = (
   const replaceElement = (content: string): string => {
     const lines = content.split("\n");
 
-    const matches = findAllMatches(lines, options, linesAreKnown);
-    const target = chooseTarget(matches, options, linesAreKnown);
+    const target = findElementInLines(lines, options);
 
     if (!target) {
       return content;
@@ -125,26 +125,43 @@ export const replaceInFile = (
   }
 };
 
+const hasKnownLines = ({ lineStart, lineEnd }: ElementLocation): boolean =>
+  lineStart >= 0 && lineEnd >= 0;
+
+/**
+ * Find one element in the lines of a note, following the rules above.
+ * Returns `undefined` when we can't be sure which one it is.
+ */
+export const findElementInLines = (
+  lines: string[],
+  location: ElementLocation,
+): ElementMatch | undefined => {
+  const linesAreKnown = hasKnownLines(location);
+  const matches = findAllMatches(lines, location, linesAreKnown);
+
+  return chooseTarget(matches, location, linesAreKnown);
+};
+
 /**
  * List every match of the element pattern in the lines we're allowed to
  * look at, in reading order.
  */
 const findAllMatches = (
   lines: string[],
-  options: ReplaceInFileOptions,
+  location: ElementLocation,
   linesAreKnown: boolean,
 ): ElementMatch[] => {
   // Keep the pattern's own flags (e.g. "i") but make sure it is global, so
   // `exec` walks through every match on a line instead of only the first.
-  const flags = options.regex.flags.includes("g")
-    ? options.regex.flags
-    : `${options.regex.flags}g`;
-  const pattern = new RegExp(options.regex.source, flags);
+  const flags = location.regex.flags.includes("g")
+    ? location.regex.flags
+    : `${location.regex.flags}g`;
+  const pattern = new RegExp(location.regex.source, flags);
 
   const lastLineOfNote = lines.length - 1;
-  const firstLine = linesAreKnown ? options.lineStart : 0;
+  const firstLine = linesAreKnown ? location.lineStart : 0;
   const lastLine = Math.min(
-    linesAreKnown ? options.lineEnd : lastLineOfNote,
+    linesAreKnown ? location.lineEnd : lastLineOfNote,
     lastLineOfNote,
   );
 
@@ -176,10 +193,10 @@ const findAllMatches = (
  */
 const chooseTarget = (
   matches: ElementMatch[],
-  options: ReplaceInFileOptions,
+  location: ElementLocation,
   linesAreKnown: boolean,
 ): ElementMatch | undefined => {
-  const { expectedText, replaceIndex } = options;
+  const { expectedText, replaceIndex } = location;
 
   // 1. The normal case: the element is still where we expect it, and (when
   //    we know its text) it still reads the same.

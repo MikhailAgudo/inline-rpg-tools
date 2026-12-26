@@ -1,7 +1,7 @@
 {
   "id": "inline-rpg-tools",
   "name": "Inline RPG Tools",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "minAppVersion": "1.14.0",
   "description": "Interactive inline dice, counters, progress tracks and clocks for TTRPG notes.",
   "author": "Mikhail Agudo",
