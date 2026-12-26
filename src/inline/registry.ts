@@ -21,9 +21,9 @@ import {
   COUNTER_REGEX,
   COUNTER_SEARCH_REGEX,
   CounterWidget,
+  createDiceWidget,
   DICE_REGEX,
   DICE_SEARCH_REGEX,
-  DiceWidget,
   DRAW_REGEX,
   DRAW_SEARCH_REGEX,
   DrawWidget,
@@ -97,16 +97,16 @@ export type InlineElementType = InlineElementDefinition["type"];
  */
 export const INLINE_ELEMENTS: InlineElementDefinition[] = [
   {
-    // `d20`, `2d6+3: 4, 2, 3 (9)`
+    // `d20`, `2d6+3: 4, 2, 3 (9)`, and rows of dice: `d6+: 4, 2, 6`
     type: "dice",
     regex: DICE_REGEX,
     searchRegex: DICE_SEARCH_REGEX,
     setting: "inlineDice",
     createWidget: (markdown, { lockedBySettings }) =>
-      new DiceWidget({ markdown, lockedBySettings }),
+      createDiceWidget({ markdown, lockedBySettings }),
   },
   {
-    // `3dC: K♥, 7♠, 10♦`, `dD: 3-5`
+    // `3dC: K♥, 7♠, 10♦`, `dD: 3-5`, `2dC+: K♥, 7♠, 10♦`
     type: "draw",
     regex: DRAW_REGEX,
     searchRegex: DRAW_SEARCH_REGEX,

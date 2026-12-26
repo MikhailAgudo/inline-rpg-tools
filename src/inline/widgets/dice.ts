@@ -10,6 +10,9 @@
  *   `d20,red,40,show`      red, 40 pixels, with the formula next to it
  *   `!d20: 14`             locked
  *
+ * With a `+` at the end (`d20+`), every click adds a die instead. That is a
+ * row of dice: see dice-row.ts, which is made of the dice in this file.
+ *
  * The full formula syntax is described in src/utils/dice-formula.ts. Notes
  * from older versions may also have a size prefix: `sd20`, `lgd6`.
  *
@@ -17,10 +20,11 @@
  * it settles. Only the last roll counts, and it is a single fair roll.
  */
 
-import { setTooltip } from "obsidian";
+import { setIcon, setTooltip } from "obsidian";
 import {
   COMPARISON_SYNTAX,
   createRootElement,
+  DETAILED_RESULT_REGEX,
   diceFormulaRange,
   DiceFormula,
   DiceTerm,
@@ -28,6 +32,7 @@ import {
   formatDiceResult,
   FormulaTerm,
   FORMULA_SYNTAX,
+  joinDiceResults,
   parseDiceFormula,
   PASS,
   rollDiceFormula,
@@ -47,6 +52,7 @@ import { createMenu, editMenuEntries, SEPARATOR } from "./menu";
 import { playRollAnimation } from "./roll-animation";
 import {
   codeContent,
+  KEEP_ADDING_SYNTAX,
   LEGACY_SIZE_PREFIX_SYNTAX,
   LOCK_MARK_SYNTAX,
   matchEveryCodeSpan,
@@ -68,10 +74,11 @@ const DICE_SYNTAX =
   LEGACY_SIZE_PREFIX_SYNTAX +
   FORMULA_SYNTAX +
   `(?:${COMPARISON_SYNTAX})?` +
+  KEEP_ADDING_SYNTAX +
   STYLE_PARAMETERS_SYNTAX +
   RESULT_SYNTAX;
 
-/** Matches inline code that is a dice roller: "`d20`" */
+/** Matches inline code that is a dice roller: "`d20`", "`d20+`" */
 export const DICE_REGEX = matchWholeCodeSpan(DICE_SYNTAX);
 
 /** Finds every dice roller in a line of markdown */
@@ -79,24 +86,19 @@ export const DICE_SEARCH_REGEX = matchEveryCodeSpan(DICE_SYNTAX);
 
 /**
  * Splits dice markdown (without backticks) into its parts. Capture groups:
- * 1 lock mark, 2 size prefix, 3 formula, 4 style parameters, 5 saved result.
+ * 1 lock mark, 2 size prefix, 3 formula, 4 the `+` of a row of dice, 5 style
+ * parameters, 6 saved result.
  */
 const DICE_PARTS_REGEX = new RegExp(
-  `^(!)?(sm|lg|s|l)?(${FORMULA_SYNTAX}(?:${COMPARISON_SYNTAX})?)(${STYLE_PARAMETERS_SYNTAX})(?:(?: = |: )(.*))?$`,
+  `^(!)?(sm|lg|s|l)?(${FORMULA_SYNTAX}(?:${COMPARISON_SYNTAX})?)(\\+)?(${STYLE_PARAMETERS_SYNTAX})(?:(?: = |: )(.*))?$`,
 );
-
-/**
- * A saved result that lists every roll: "4, 2, 3 (9)".
- * Capture groups: 1 the rolls, 2 the shown result.
- */
-const DETAILED_RESULT_REGEX = /^((?:-?\d+, )*-?\d+) \((.+)\)$/;
 
 // ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 
 /** Die sizes in pixels */
-const DICE_SIZES: SizeOptions = {
+export const DICE_SIZES: SizeOptions = {
   minimum: 10,
   default: 32,
   small: 26,
@@ -305,6 +307,9 @@ type DiceMarkdown = {
   /** The formula, with its comparison if any: "d20+3", "2d6 >= 7" */
   formulaText: string;
 
+  /** Whether it is a row of dice: there is a `+` after the formula */
+  keepsAdding: boolean;
+
   /** Style parameters: ["red", "40", "show"] */
   styleParameters: string[];
 
@@ -312,17 +317,25 @@ type DiceMarkdown = {
   resultText: string | undefined;
 };
 
-const parseDiceMarkdown = (content: string): DiceMarkdown => {
+export const parseDiceMarkdown = (content: string): DiceMarkdown => {
   const match = content.match(DICE_PARTS_REGEX);
 
   if (match) {
-    const [, lockMark, legacySizePrefix, formulaText, styleText, resultText] =
-      match;
+    const [
+      ,
+      lockMark,
+      legacySizePrefix,
+      formulaText,
+      plus,
+      styleText,
+      resultText,
+    ] = match;
 
     return {
       lockedInMarkdown: !!lockMark,
       legacySizePrefix: legacySizePrefix ?? "",
       formulaText,
+      keepsAdding: !!plus,
       styleParameters: splitStyleParameters(styleText ?? ""),
       resultText,
     };
@@ -354,6 +367,7 @@ const parseDiceMarkdown = (content: string): DiceMarkdown => {
     lockedInMarkdown,
     legacySizePrefix: "",
     formulaText: formulaText.trim() || "d20",
+    keepsAdding: false,
     styleParameters,
     resultText,
   };
@@ -368,6 +382,25 @@ const parseResultValue = (text: string): number | string => {
 
 const isDiceTerm = (term: FormulaTerm): term is DiceTerm =>
   term.kind === "dice";
+
+/**
+ * "2d6+3 = " in front of the dice, for the "Show dice" option. Clicking it
+ * edits the markdown.
+ */
+export const addFormulaLabel = (
+  el: HTMLElement,
+  formulaText: string,
+  onFocus?: () => void,
+) => {
+  const formulaEl = el.createEl("span");
+  formulaEl.classList.add("srt-dice-size");
+  formulaEl.textContent = `${formulaText} = `;
+
+  formulaEl.onclick = (event) => {
+    stopEvent(event);
+    onFocus?.();
+  };
+};
 
 // ---------------------------------------------------------------------------
 // The widget
@@ -428,11 +461,20 @@ export class DiceWidget extends InteractiveWidget {
 
   protected readonly lockedCssClass = "srt-dice-disabled";
 
+  /** True while the rolling animation plays; clicks are ignored meanwhile */
+  isRolling = false;
+
   /** The die is drawn with room for a number of this many characters */
   private characterRoom = 1;
 
-  /** True while the rolling animation plays; clicks are ignored meanwhile */
-  private isRolling = false;
+  /**
+   * Set when this die becomes the first one of a row (`d20+`). The view then
+   * draws that row in its place.
+   */
+  private becomesRow = false;
+
+  /** The second die of that row, when there already is one */
+  private secondDie: DiceWidget | null = null;
 
   constructor(options: WidgetOptions) {
     super(options);
@@ -497,15 +539,28 @@ export class DiceWidget extends InteractiveWidget {
     }
   }
 
+  get isAnimating(): boolean {
+    return this.isRolling;
+  }
+
+  /** The latest result as it is saved: "14", "4, 2, 3 (9)", or "" for none */
+  get resultText(): string {
+    return this.value !== "" ? formatDiceResult(this.rolls, this.value) : "";
+  }
+
   toMarkdown(wrap = ""): string {
     const lockMark = this.lockedInMarkdown ? "!" : "";
+    const plus = this.becomesRow ? "+" : "";
     const style =
       styleParametersToMarkdown(this.color, this.size, DICE_SIZES) +
       (this.showFormula ? ",show" : "");
-    const result =
-      this.value !== "" ? `: ${formatDiceResult(this.rolls, this.value)}` : "";
 
-    return `${wrap}${lockMark}${this.formulaText}${style}${result}${wrap}`;
+    const results = [this.resultText, this.secondDie?.resultText ?? ""].filter(
+      (text) => text !== "",
+    );
+    const result = results.length ? `: ${joinDiceResults(results)}` : "";
+
+    return `${wrap}${lockMark}${this.formulaText}${plus}${style}${result}${wrap}`;
   }
 
   // -------------------------------------------------------------------------
@@ -545,17 +600,10 @@ export class DiceWidget extends InteractiveWidget {
   }
 
   /**
-   * Play the rolling animation, then save the final roll. Each die rolls on
-   * its own, and ignores clicks until its final result is saved.
+   * Play the rolling animation. `onFinish` is called when the final roll is on
+   * the die.
    */
-  private startRolling(
-    event: ClickOrKeyEvent,
-    onChange?: (event: ClickOrKeyEvent) => void,
-  ) {
-    if (this.isLocked || this.isRolling) {
-      return;
-    }
-
+  playRoll(onFinish: () => void) {
     this.isRolling = true;
 
     playRollAnimation((isFinalFrame) => {
@@ -563,9 +611,57 @@ export class DiceWidget extends InteractiveWidget {
 
       if (isFinalFrame) {
         this.isRolling = false;
-        onChange?.(event);
+        onFinish();
       }
     });
+  }
+
+  /**
+   * Roll and save the result. Each die rolls on its own, and ignores clicks
+   * until its final result is saved.
+   */
+  private startRolling(
+    event: ClickOrKeyEvent,
+    onChange?: (event: ClickOrKeyEvent) => void,
+  ) {
+    if (this.isLocked || this.isRolling || this.becomesRow) {
+      return;
+    }
+
+    this.playRoll(() => onChange?.(event));
+  }
+
+  /**
+   * Keep this result and roll a second die next to it, which makes it a row of
+   * dice: `d20: 14` becomes `d20+: 14, 8`.
+   */
+  private rollOneMore(event: ClickOrKeyEvent, { onChange, doc }: DomOptions) {
+    const secondDie = new DiceWidget({
+      markdown:
+        this.formulaText +
+        styleParametersToMarkdown(this.color, this.size, DICE_SIZES),
+    });
+    secondDie.createElements(doc);
+    this.el.append(secondDie.el);
+
+    // Ignore clicks on this die while the other one rolls
+    this.isRolling = true;
+
+    secondDie.playRoll(() => {
+      this.isRolling = false;
+      this.secondDie = secondDie;
+      this.turnIntoRow(event, onChange);
+    });
+  }
+
+  /** From now on, every click adds a die (see dice-row.ts) */
+  private turnIntoRow(
+    event: ClickOrKeyEvent,
+    onChange?: (event: ClickOrKeyEvent) => void,
+  ) {
+    this.becomesRow = true;
+    this.needsRedraw = true;
+    onChange?.(event);
   }
 
   // -------------------------------------------------------------------------
@@ -600,6 +696,20 @@ export class DiceWidget extends InteractiveWidget {
     return value > 0 ? `+${value}` : value.toString();
   }
 
+  /**
+   * The tooltip shows the formula. With more than one die it lists every roll
+   * instead, and a check spells out the word behind the symbol.
+   */
+  get tooltip(): string {
+    if (this.rolls.length > 1) {
+      return this.resultText;
+    }
+
+    const isCheck = this.value === PASS || this.value === FAIL;
+
+    return isCheck ? `${this.formulaText}: ${this.value}` : this.formulaText;
+  }
+
   /** Show the latest result on the die and in its tooltip */
   private showResult() {
     const label = this.resultLabel();
@@ -623,22 +733,26 @@ export class DiceWidget extends InteractiveWidget {
 
     // Classes for the check mark and the cross, so a CSS snippet can color
     // them, for example green and red
-    const isPass = this.value === PASS;
-    const isFail = this.value === FAIL;
-    this.valueEl.classList.toggle("srt-dice-pass", isPass);
-    this.valueEl.classList.toggle("srt-dice-fail", isFail);
+    this.valueEl.classList.toggle("srt-dice-pass", this.value === PASS);
+    this.valueEl.classList.toggle("srt-dice-fail", this.value === FAIL);
 
-    // The tooltip shows the formula. With more than one die it lists every
-    // roll instead, and a check spells out the word behind the symbol.
-    let tooltip = this.formulaText;
+    setTooltip(this.el, this.tooltip, { delay: 0 });
+  }
 
-    if (this.rolls.length > 1) {
-      tooltip = formatDiceResult(this.rolls, this.value);
-    } else if (isPass || isFail) {
-      tooltip = `${this.formulaText}: ${this.value}`;
+  /**
+   * Show a plus instead of a number, or go back to the number. The light die
+   * at the end of a row has a plus: it is the one that the next click rolls.
+   */
+  showPlus(hasPlus: boolean) {
+    this.el.classList.toggle("srt-dice-next", hasPlus);
+
+    if (hasPlus) {
+      setIcon(this.valueEl, "plus");
+      this.valueEl.style.color = this.color ? toCssColor(this.color) : "";
+    } else {
+      this.valueEl.style.color = "";
+      this.showResult();
     }
-
-    setTooltip(this.el, tooltip, { delay: 0 });
   }
 
   /** How thick a die's outline is drawn, which rounds its corners */
@@ -776,23 +890,17 @@ export class DiceWidget extends InteractiveWidget {
     }
   }
 
-  generateDOM({ onFocus, onChange, doc }: DomOptions) {
+  /**
+   * Create the die, which doesn't react to clicks yet. A row of dice handles
+   * those itself.
+   */
+  createElements(doc?: Document, onFocus?: () => void) {
     this.el = createRootElement(doc);
     this.el.classList.add("srt-dice", `srt-dice-${this.dieType}`);
     this.updateLockedClass();
-    setTooltip(this.el, this.formulaText, { delay: 0 });
 
-    // "2d6+3 = " in front of the die, when the formula is shown.
-    // Clicking it edits the markdown.
     if (this.showFormula) {
-      const formulaEl = this.el.createEl("span");
-      formulaEl.classList.add("srt-dice-size");
-      formulaEl.textContent = `${this.formulaText} = `;
-
-      formulaEl.onclick = (event) => {
-        stopEvent(event);
-        onFocus?.();
-      };
+      addFormulaLabel(this.el, this.formulaText, onFocus);
     }
 
     // The die: its outline, with the result button on top
@@ -825,6 +933,11 @@ export class DiceWidget extends InteractiveWidget {
     this.valueEl = this.dieEl.createEl("button");
     this.valueEl.classList.add("clickable-icon", "srt-dice-btn");
     this.showResult();
+  }
+
+  generateDOM(options: DomOptions) {
+    const { onChange, onFocus, doc } = options;
+    this.createElements(doc, onFocus);
 
     this.valueEl.onclick = (event) => {
       stopEvent(event);
@@ -839,16 +952,23 @@ export class DiceWidget extends InteractiveWidget {
         return;
       }
 
-      this.showMenu(event, { onChange, onFocus });
+      this.showMenu(event, options);
     };
   }
 
-  private showMenu(event: MouseEvent, { onChange, onFocus }: DomOptions) {
+  private showMenu(event: MouseEvent, options: DomOptions) {
+    const { onChange, onFocus } = options;
+
     createMenu([
       {
         title: "Roll",
         disabled: this.isLocked || this.isRolling,
         onClick: (event) => this.startRolling(event, onChange),
+      },
+      {
+        title: "Roll one more",
+        disabled: this.isLocked || this.value === "",
+        onClick: (event) => this.rollOneMore(event, options),
       },
       SEPARATOR,
       { title: "Color", submenu: colorSubmenu(this, onChange) },
@@ -864,6 +984,11 @@ export class DiceWidget extends InteractiveWidget {
 
           onChange?.(event);
         },
+      },
+      {
+        title: "Keep adding",
+        disabled: this.isLocked,
+        onClick: (event) => this.turnIntoRow(event, onChange),
       },
       this.lockMenuOption(onChange),
       ...editMenuEntries(onFocus),

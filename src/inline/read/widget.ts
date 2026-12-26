@@ -6,14 +6,16 @@
  * remembers the lines of its section and its place among the elements of
  * its type in that section ("the 2nd counter in lines 4 to 6").
  *
- * The one exception: a table in a note that is being edited. Its elements are
- * Reading view widgets too, but they save into the editor (see live-table.ts).
+ * The exceptions: tables and callouts in a note that is being edited. Their
+ * elements are Reading view widgets too, but they save into the editor (see
+ * live-table.ts and live-callout.ts).
  */
 
 import { App, TFile } from "obsidian";
 import { replaceInFile } from "../../utils/replace-in-file";
 import { InteractiveWidget } from "../widgets/interactive-widget";
 import { ClickOrKeyEvent } from "../widgets/types";
+import { replaceInLiveCallout } from "./live-callout";
 import {
   keepTableCellClosed,
   LiveTableCell,
@@ -38,6 +40,9 @@ export type ReadingViewWidgetOptions = {
   /** The table cell it is in, only in a note that is being edited */
   liveTableCell: LiveTableCell | null;
 
+  /** The callout it is in, only in a note that is being edited */
+  liveCalloutEl: HTMLElement | null;
+
   /** Its place among the elements of its type in the section, from 0 */
   index: number;
 
@@ -53,6 +58,7 @@ export class ReadingViewWidget {
   app: App;
   file: TFile;
   liveTableCell: LiveTableCell | null;
+  liveCalloutEl: HTMLElement | null;
   index: number;
   searchRegex: RegExp;
 
@@ -66,6 +72,7 @@ export class ReadingViewWidget {
     this.app = options.app;
     this.file = options.file;
     this.liveTableCell = options.liveTableCell;
+    this.liveCalloutEl = options.liveCalloutEl;
     this.sectionLines = options.sectionLines;
     this.index = options.index;
     this.searchRegex = options.searchRegex;
@@ -89,26 +96,44 @@ export class ReadingViewWidget {
 
   /** Write the widget's new state into the note */
   saveToNote(event?: ClickOrKeyEvent) {
-    if (this.liveTableCell) {
-      this.saveToEditor(this.liveTableCell);
+    // The callout is gone when someone opened it to type in it while a die
+    // was still rolling. Then find the element in the file.
+    const isInLiveCallout = this.liveCalloutEl?.isConnected;
+
+    if (this.liveTableCell || isInLiveCallout) {
+      this.saveToEditor();
     } else {
       this.saveToFile(event);
     }
   }
 
-  private saveToEditor(cell: LiveTableCell) {
+  private saveToEditor() {
+    const previousMarkdown = this.markdown;
     const newMarkdown = this.widget.toMarkdown("`");
 
-    const wasSaved = replaceInLiveTable({
-      cell,
+    const change = {
       regex: this.searchRegex,
       replaceIndex: this.index,
-      expectedText: this.markdown,
+      expectedText: previousMarkdown,
       newValue: newMarkdown,
-    });
+    };
 
-    if (wasSaved) {
-      this.markdown = newMarkdown;
+    // The editor draws the element again while it saves the change. Remember
+    // the new text before that, so the two can be compared.
+    this.markdown = newMarkdown;
+    let wasSaved = false;
+
+    if (this.liveTableCell) {
+      wasSaved = replaceInLiveTable({ cell: this.liveTableCell, ...change });
+    } else if (this.liveCalloutEl) {
+      wasSaved = replaceInLiveCallout({
+        calloutEl: this.liveCalloutEl,
+        ...change,
+      });
+    }
+
+    if (!wasSaved) {
+      this.markdown = previousMarkdown;
     }
   }
 

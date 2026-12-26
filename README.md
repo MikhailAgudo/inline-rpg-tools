@@ -36,6 +36,22 @@ Write dice notation in inline code, and it renders as an interactive dice button
 - Left click rolls a new value.
 - Right click / long-press opens a menu with additional options (reroll, color selection, advantage toggle, modifiers).
 
+#### Keep adding dice
+Put a `+` at the end when you don't know yet how many dice you need. Every click then rolls one more, and the earlier results stay:
+
+| Write | Every click |
+| --- | --- |
+| `` `d6+` `` | Rolls one more d6 |
+| `` `d20+5+` `` | Rolls one more d20 with +5 |
+| `` `4d6kh3+` `` | Rolls the whole formula once more, for example for ability scores |
+
+- Click anywhere in the row. The light die with a plus shows where the next one lands.
+- Shift-click takes the last die back.
+- Right-click / long-press a die to roll only that one again or to remove it, to start over, or to show the total: `` `d6+,total: 4, 2, 6` ``
+- **Roll one more** in the menu of a single die adds the `+` for you.
+- Lock the row when you are done: `` `!d6+: 4, 2, 6` ``. The light die disappears.
+- The note saves `` `d6+: 4, 2, 6` ``. When a result lists its rolls, a `;` separates the results: `` `4d6kh3+: 6, 4, 3 (13); 5, 5, 2 (12)` ``
+
 ---
 
 ### 🃏 Cards and Dominoes (Clickable Draws)
@@ -53,13 +69,19 @@ Written like dice, but drawn from a shuffled deck or a set of dominoes. Every ca
 - Click to draw. Every click shuffles everything back in first, so two separate draws in a note can show the same card.
 - The note saves what was drawn: `` `3dC: K♥, 7♠, 10♦` ``, `` `dD: 3-5` ``. To type cards yourself, letters work too: `` `2dC: KH, 10S` ``.
 - Right-click / long-press opens a menu:
-  - **Draw one more** keeps your cards and adds one that isn't there yet.
+  - **Draw one more** keeps your cards and adds one that isn't there yet. From then on, every click adds one (see below).
   - **Turn face down** puts everything back.
   - **With jokers** (cards) and **Set** (dominoes) choose what is in the set.
 - Hearts and diamonds are red. A chosen color is used for all cards: `` `3dC,blue` ``
 - Cards and dominoes fit inside a line of text. **Large** in the menu makes them, and their line, taller. Any larger size in pixels works too: `` `dC,80` ``
 - Pointing at a draw shows it in words, and the total of all dots on dominoes.
 - Lock a draw with a leading `!`: `` `!dC: K♥` `` (or use **Lock** in its context menu).
+
+#### Keep adding cards
+With a `+` at the end, every click draws one more, just like with dice: `` `dC+` ``, `` `dD+` ``, `` `dC54+` ``. A number in front is for the first click, so `` `2dC+` `` deals two cards and then one at a time, as in Blackjack.
+
+- A card never repeats in the same row, until the deck is empty.
+- Shift-click takes the last one back. Right-click / long-press to remove a card, or to start over.
 
 ---
 

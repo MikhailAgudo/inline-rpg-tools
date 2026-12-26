@@ -39,7 +39,7 @@ describe("dice formula syntax", () => {
     "`2d6>=7: 3, 3 (Fail)`",
   ])("recognizes %s", (text) => expect(DICE_REGEX.test(text)).toBe(true));
 
-  it.each(["`2+3`", "`d20>`", "`d6+`", "`5 d6`", "`!5`", "`!clock: 1/6`"])(
+  it.each(["`2+3`", "`d20>`", "`d6++`", "`d6-`", "`5 d6`", "`!5`", "`!clock: 1/6`"])(
     "rejects %s",
     (text) => expect(DICE_REGEX.test(text)).toBe(false),
   );

@@ -169,6 +169,37 @@ const addShape = (
   });
 };
 
+/** How long the lines of the plus are */
+const PLUS_SIZE = 10;
+
+/**
+ * Draw the place where the next card or tile will be. The stylesheet makes it
+ * lighter than a real one (see .srt-draw-next).
+ */
+export const drawNextPlace = (
+  svgEl: SVGElement,
+  size: PictureSize,
+  hasPlus: boolean,
+) => {
+  addBody(svgEl, size);
+
+  if (!hasPlus) {
+    return;
+  }
+
+  const left = (size.width - PLUS_SIZE) / 2;
+  const top = (size.height - PLUS_SIZE) / 2;
+  const middle = PLUS_SIZE / 2;
+
+  svgEl.createSvg("path", {
+    cls: "srt-draw-plus",
+    attr: {
+      d: `M${middle} 0V${PLUS_SIZE}M0 ${middle}H${PLUS_SIZE}`,
+      transform: `translate(${left} ${top})`,
+    },
+  });
+};
+
 // ---------------------------------------------------------------------------
 // Cards
 // ---------------------------------------------------------------------------

@@ -51,6 +51,14 @@ export abstract class InteractiveWidget {
     return this.lockedInMarkdown || this.lockedBySettings;
   }
 
+  /**
+   * True while dice roll or cards are drawn. The result isn't saved yet, so the
+   * element has to stay on screen until then (see ../read/redraws.ts).
+   */
+  get isAnimating(): boolean {
+    return false;
+  }
+
   /** Draw the widget into `this.el` and set up its click handlers */
   abstract generateDOM(options: DomOptions): void;
 

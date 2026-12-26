@@ -8,6 +8,7 @@ export * from "./appearance";
 export * from "./clock";
 export * from "./counter";
 export * from "./dice";
+export * from "./dice-row";
 export * from "./draw";
 export * from "./interactive-widget";
 export * from "./ironsworn-track";

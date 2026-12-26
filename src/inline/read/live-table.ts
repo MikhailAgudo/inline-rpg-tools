@@ -16,6 +16,7 @@
 import { EditorView } from "@codemirror/view";
 import { MarkdownPostProcessorContext } from "obsidian";
 import { findElementInLines } from "../../utils/replace-in-file";
+import { findContainer } from "./container";
 
 /** The element Obsidian puts around a table in Live Preview */
 const LIVE_TABLE = ".cm-table-widget";
@@ -47,9 +48,7 @@ export const findLiveTableCell = (
   sectionEl: HTMLElement,
   context: MarkdownPostProcessorContext,
 ): LiveTableCell | null => {
-  // What all of this is drawn into. Obsidian's type definitions leave it out.
-  const { containerEl } = context as { containerEl?: HTMLElement };
-
+  const containerEl = findContainer(context);
   const cellEl = sectionEl.closest<HTMLTableCellElement>("td, th");
   const rowEl = cellEl?.closest("tr");
 

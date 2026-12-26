@@ -8,10 +8,12 @@
  *   `2dD9`, `2dD12`         two dominoes from a double-nine or -twelve set
  *   `dC,blue,56: A♠`        blue, 56 pixels high
  *   `!dC: A♠`               locked
+ *   `dC+: K♥, 7♠`           keeps adding: every click draws one more card
+ *   `2dC+`                  the first click draws two, then one at a time
  *
  * It is written like dice, but works like a real deck: every card is in there
  * once, so cards that are drawn together are always different. Each click
- * shuffles everything back in first.
+ * shuffles everything back in first, unless there is a `+`.
  *
  * What is in a set is described in src/utils/draw-sets.ts, and the pictures
  * are in ./draw-shapes.ts.
@@ -48,6 +50,7 @@ import {
   CARD_IN_LINE,
   DOMINO_TILE,
   drawCard,
+  drawNextPlace,
   drawTile,
   PictureSize,
   UPRIGHT_CARD,
@@ -57,6 +60,7 @@ import { createMenu, editMenuEntries, MenuEntry, SEPARATOR } from "./menu";
 import { playRollAnimation } from "./roll-animation";
 import {
   codeContent,
+  KEEP_ADDING_SYNTAX,
   LOCK_MARK_SYNTAX,
   matchEveryCodeSpan,
   matchWholeCodeSpan,
@@ -71,9 +75,9 @@ import { ClickOrKeyEvent, DomOptions, WidgetOptions } from "./types";
 
 const COUNT_SYNTAX = "(?:[1-9]\\d{0,2})?";
 
-const CARDS_NAME_SYNTAX = `dC(?:${DECK}|${DECK_WITH_JOKERS})?`;
+const CARDS_NAME_SYNTAX = `dC(?:${DECK}|${DECK_WITH_JOKERS})?${KEEP_ADDING_SYNTAX}`;
 
-const DOMINOES_NAME_SYNTAX = `dD(?:${DOUBLE_SIX}|${DOUBLE_NINE}|${DOUBLE_TWELVE})?`;
+const DOMINOES_NAME_SYNTAX = `dD(?:${DOUBLE_SIX}|${DOUBLE_NINE}|${DOUBLE_TWELVE})?${KEEP_ADDING_SYNTAX}`;
 
 /** What was drawn, separated by commas: `: K♥, 7♠` */
 const resultSyntax = (itemSyntax: string): string =>
@@ -100,10 +104,11 @@ export const DRAW_SEARCH_REGEX = matchEveryCodeSpan(DRAW_SYNTAX);
 
 /**
  * Splits the markdown (without backticks) into its parts. Capture groups:
- * 1 lock mark, 2 count, 3 letter, 4 set, 5 style parameters, 6 what was drawn.
+ * 1 lock mark, 2 count, 3 letter, 4 set, 5 the `+`, 6 style parameters, 7 what
+ * was drawn.
  */
 const DRAW_PARTS_REGEX = new RegExp(
-  `^(!)?(\\d+)?d([CD])(\\d+)?(${STYLE_PARAMETERS_SYNTAX})(?:(?: = |: ?)(.*))?$`,
+  `^(!)?(\\d+)?d([CD])(\\d+)?(\\+)?(${STYLE_PARAMETERS_SYNTAX})(?:(?: = |: ?)(.*))?$`,
 );
 
 // ---------------------------------------------------------------------------
@@ -159,16 +164,25 @@ const SMALLEST_UPRIGHT_CARD = 41;
 // The widget
 // ---------------------------------------------------------------------------
 
+/** A card or tile that is being added, while its animation plays */
+type MovingItem = { item: string; hasLanded: boolean };
+
 export class DrawWidget extends InteractiveWidget {
   kind: DrawKind = "cards";
 
   /** The number of cards in the deck, or the highest half of the domino set */
   set = DECK;
 
-  /** How many are drawn at once: the 3 in `3dC` */
+  /**
+   * How many are drawn at once: the 3 in `3dC`. With a `+`, only the first
+   * click draws this many.
+   */
   count = 1;
 
-  /** The latest draw, or empty when everything is face down */
+  /** Every click adds one more, and the others stay: `dC+` */
+  keepsAdding = false;
+
+  /** What was drawn, or empty when everything is face down */
   drawnItems: string[] = [];
 
   color = "";
@@ -179,8 +193,11 @@ export class DrawWidget extends InteractiveWidget {
 
   protected readonly lockedCssClass = "srt-draw-disabled";
 
-  /** True while the animation plays; clicks are ignored meanwhile */
+  /** True while everything is drawn again; clicks are ignored meanwhile */
   private isDrawing = false;
+
+  /** What is being added. They join `drawnItems` when their animation ends. */
+  private movingItems: MovingItem[] = [];
 
   constructor(options: WidgetOptions) {
     super(options);
@@ -199,13 +216,22 @@ export class DrawWidget extends InteractiveWidget {
       return;
     }
 
-    const [, lockMark, countText, letter, setText, styleText, resultText] =
-      match;
+    const [
+      ,
+      lockMark,
+      countText,
+      letter,
+      setText,
+      plus,
+      styleText,
+      resultText,
+    ] = match;
 
     this.lockedInMarkdown = !!lockMark;
     this.kind = letter === "C" ? "cards" : "dominoes";
     this.count = countText ? parseInt(countText) : 1;
     this.set = setText ? parseInt(setText) : DEFAULT_SETS[this.kind];
+    this.keepsAdding = !!plus;
     this.drawnItems = parseItems(this.kind, resultText ?? "");
 
     const style = parseStyleParameters(
@@ -216,13 +242,14 @@ export class DrawWidget extends InteractiveWidget {
     this.size = style.size;
   }
 
-  /** What to draw, without style or result: "3dC54" */
+  /** What to draw, without style or result: "3dC54", "2dC+" */
   private get formulaText(): string {
     const count = this.count > 1 ? this.count : "";
     const letter = this.kind === "cards" ? "C" : "D";
     const set = this.set === DEFAULT_SETS[this.kind] ? "" : this.set;
+    const plus = this.keepsAdding ? "+" : "";
 
-    return `${count}d${letter}${set}`;
+    return `${count}d${letter}${set}${plus}`;
   }
 
   toMarkdown(wrap = ""): string {
@@ -243,9 +270,19 @@ export class DrawWidget extends InteractiveWidget {
     return createFullSet(this.kind, this.set);
   }
 
+  /** Everything on the table, also what is still moving */
+  private get itemsOnTable(): string[] {
+    return [...this.drawnItems, ...this.movingItems.map(({ item }) => item)];
+  }
+
   /** What is left in the set, without what is on the table now */
   private get remainingItems(): string[] {
-    return remainingItems(this.kind, this.set, this.drawnItems);
+    return remainingItems(this.kind, this.set, this.itemsOnTable);
+  }
+
+  /** True while an animation plays */
+  get isAnimating(): boolean {
+    return this.isDrawing || this.movingItems.length > 0;
   }
 
   /** Shuffle everything back in and draw again, with a short animation */
@@ -253,7 +290,7 @@ export class DrawWidget extends InteractiveWidget {
     event: ClickOrKeyEvent,
     onChange?: (event: ClickOrKeyEvent) => void,
   ) {
-    if (this.isLocked || this.isDrawing) {
+    if (this.isLocked || this.isAnimating) {
       return;
     }
 
@@ -272,14 +309,112 @@ export class DrawWidget extends InteractiveWidget {
   }
 
   /** Keep what was drawn, and add one that isn't there yet */
-  private drawOneMore() {
-    this.drawnItems = [
-      ...this.drawnItems,
-      ...drawItems(this.kind, this.remainingItems, 1),
-    ];
+  private startAdding(
+    event: ClickOrKeyEvent,
+    onChange?: (event: ClickOrKeyEvent) => void,
+  ) {
+    if (this.isLocked || this.isDrawing) {
+      return;
+    }
 
-    // From now on, a click draws this many
-    this.count = this.drawnItems.length;
+    // From now on, every click adds one
+    this.keepsAdding = true;
+
+    // The first click of `2dC+` draws two
+    const isFirstDraw = this.itemsOnTable.length === 0;
+    const count = isFirstDraw ? this.count : 1;
+
+    const addedItems = drawItems(this.kind, this.remainingItems, count).map(
+      (item): MovingItem => ({ item, hasLanded: false }),
+    );
+    this.movingItems.push(...addedItems);
+    this.showItems();
+
+    playRollAnimation((isFinalFrame) => {
+      // Some may have been taken back in the meantime
+      const items = addedItems.filter((added) =>
+        this.movingItems.includes(added),
+      );
+
+      if (items.length === 0) {
+        return;
+      }
+
+      this.replaceMovingItems(items);
+
+      if (isFinalFrame) {
+        this.landItems(items);
+      }
+
+      this.showItems();
+
+      if (!this.isAnimating) {
+        onChange?.(event);
+      }
+    });
+  }
+
+  /** Swap these for others from the set. The one that is there may come again. */
+  private replaceMovingItems(items: MovingItem[]) {
+    const otherItems = [
+      ...this.drawnItems,
+      ...this.movingItems
+        .filter((moving) => !items.includes(moving))
+        .map(({ item }) => item),
+    ];
+    const available = remainingItems(this.kind, this.set, otherItems);
+
+    drawItems(this.kind, available, items.length).forEach((item, index) => {
+      items[index].item = item;
+    });
+  }
+
+  /**
+   * The animation of these is over. They join the others in the order in which
+   * they are on the table, so one may have to wait for the one before it.
+   */
+  private landItems(items: MovingItem[]) {
+    items.forEach((moving) => {
+      moving.hasLanded = true;
+    });
+
+    while (this.movingItems[0]?.hasLanded) {
+      const [landed] = this.movingItems.splice(0, 1);
+      this.drawnItems.push(landed.item);
+    }
+  }
+
+  /** Take back the one that was added last, also while it is still moving */
+  private takeBackLast(
+    event: ClickOrKeyEvent,
+    onChange?: (event: ClickOrKeyEvent) => void,
+  ) {
+    if (this.isLocked || this.itemsOnTable.length === 0) {
+      return;
+    }
+
+    if (this.movingItems.length > 0) {
+      this.movingItems.pop();
+    } else {
+      this.drawnItems.pop();
+    }
+
+    this.showItems();
+
+    if (!this.isAnimating) {
+      onChange?.(event);
+    }
+  }
+
+  /** Turn "Keep adding" on or off. What was drawn stays. */
+  private toggleKeepAdding() {
+    this.keepsAdding = !this.keepsAdding;
+
+    // Without it, a click draws as many as there are now
+    if (!this.keepsAdding && this.drawnItems.length > 0) {
+      this.count = this.drawnItems.length;
+    }
+
     this.showItems();
   }
 
@@ -312,10 +447,33 @@ export class DrawWidget extends InteractiveWidget {
     return this.size >= SMALLEST_UPRIGHT_CARD ? UPRIGHT_CARD : CARD_IN_LINE;
   }
 
-  /** Show what was drawn, or face-down cards or tiles before that */
+  /**
+   * How many light places there are at the end. With a `+`, they show what the
+   * next click adds.
+   */
+  private get nextPlaceCount(): number {
+    if (!this.keepsAdding || this.isLocked) {
+      return 0;
+    }
+
+    const isFirstDraw = this.itemsOnTable.length === 0;
+
+    return Math.min(isFirstDraw ? this.count : 1, this.remainingItems.length);
+  }
+
+  /**
+   * Show what was drawn, or face-down cards or tiles before that. With a `+`,
+   * there are light places for the next ones instead.
+   */
   private showItems() {
-    const isFaceDown = this.drawnItems.length === 0;
-    const itemCount = isFaceDown ? this.count : this.drawnItems.length;
+    const items = this.itemsOnTable;
+    const { nextPlaceCount } = this;
+
+    const isFaceDown = items.length === 0;
+    const itemCount =
+      isFaceDown && nextPlaceCount === 0
+        ? this.count
+        : items.length + nextPlaceCount;
 
     // Add or remove buttons until there is one for each card or tile
     while (this.itemEls.length < itemCount) {
@@ -326,12 +484,22 @@ export class DrawWidget extends InteractiveWidget {
     }
 
     this.itemEls.forEach((itemEl, index) => {
-      this.drawPicture(itemEl, this.drawnItems[index]);
+      const isNextPlace = nextPlaceCount > 0 && index >= items.length;
+      itemEl.classList.toggle("srt-draw-next", isNextPlace);
+
+      if (isNextPlace) {
+        const isLast = index === itemCount - 1;
+        this.drawNextPicture(itemEl, isLast);
+      } else {
+        this.drawPicture(itemEl, items[index]);
+      }
     });
+
+    this.el.classList.toggle("srt-draw-adding", this.keepsAdding);
 
     const tooltip = isFaceDown
       ? this.formulaText
-      : describeItems(this.kind, this.drawnItems);
+      : describeItems(this.kind, items);
     setTooltip(this.el, tooltip, { delay: 0 });
   }
 
@@ -342,8 +510,8 @@ export class DrawWidget extends InteractiveWidget {
     return itemEl;
   }
 
-  /** Draw one card or tile, or its back when it is face down */
-  private drawPicture(itemEl: HTMLElement, item: string | undefined) {
+  /** Create the empty picture of a card or tile */
+  private createPicture(itemEl: HTMLElement): SVGElement {
     const { width, height } = this.pictureSize;
     const scale = this.size / height;
 
@@ -361,6 +529,19 @@ export class DrawWidget extends InteractiveWidget {
     });
     svgEl.style.setProperty("--srt-draw-width", `${width * scale}`);
     svgEl.style.setProperty("--srt-draw-height", `${this.size}`);
+
+    return svgEl;
+  }
+
+  /** Draw a light place where the next card or tile will be */
+  private drawNextPicture(itemEl: HTMLElement, hasPlus: boolean) {
+    drawNextPlace(this.createPicture(itemEl), this.pictureSize, hasPlus);
+    itemEl.classList.remove("srt-draw-red");
+  }
+
+  /** Draw one card or tile, or its back when it is face down */
+  private drawPicture(itemEl: HTMLElement, item: string | undefined) {
+    const svgEl = this.createPicture(itemEl);
 
     if (this.kind === "dominoes") {
       drawTile(svgEl, item, this.set === DOUBLE_TWELVE);
@@ -387,17 +568,25 @@ export class DrawWidget extends InteractiveWidget {
     this.itemEls = [];
     this.showItems();
 
-    // All cards are drawn together, so it doesn't matter which one is clicked
+    // It doesn't matter which card is clicked: either all of them are drawn
+    // again, or none of them changes and there is a new one at the end
     this.el.onclick = (event) => {
       stopEvent(event);
-      this.startDrawing(event, onChange);
+
+      if (!this.keepsAdding) {
+        this.startDrawing(event, onChange);
+      } else if (event.shiftKey) {
+        this.takeBackLast(event, onChange);
+      } else {
+        this.startAdding(event, onChange);
+      }
     };
 
     this.el.oncontextmenu = (event) => {
       stopEvent(event);
 
       // Wait for the draw to finish before offering changes
-      if (this.isDrawing) {
+      if (this.isAnimating) {
         return;
       }
 
@@ -410,32 +599,12 @@ export class DrawWidget extends InteractiveWidget {
   // -------------------------------------------------------------------------
 
   private showMenu(event: MouseEvent, { onChange, onFocus }: DomOptions) {
-    const isFaceDown = this.drawnItems.length === 0;
     const isLarge = this.size > LINE_HEIGHT;
 
     createMenu([
-      {
-        title: isFaceDown ? "Draw" : "Draw again",
-        disabled: this.isLocked,
-        onClick: (event) => this.startDrawing(event, onChange),
-      },
-      {
-        title: "Draw one more",
-        disabled:
-          this.isLocked || isFaceDown || this.remainingItems.length === 0,
-        onClick: (event) => {
-          this.drawOneMore();
-          onChange?.(event);
-        },
-      },
-      {
-        title: "Turn face down",
-        disabled: this.isLocked || isFaceDown,
-        onClick: (event) => {
-          this.turnFaceDown();
-          onChange?.(event);
-        },
-      },
+      ...(this.keepsAdding
+        ? this.addingEntries(event, onChange)
+        : this.drawingEntries(onChange)),
       SEPARATOR,
       this.setMenuEntry(onChange),
       { title: "Color", submenu: colorSubmenu(this, onChange) },
@@ -452,9 +621,90 @@ export class DrawWidget extends InteractiveWidget {
         },
       },
       SEPARATOR,
-      this.lockMenuOption(onChange),
+      {
+        title: "Keep adding",
+        checked: this.keepsAdding,
+        disabled: this.isLocked,
+        onClick: (event) => {
+          this.toggleKeepAdding();
+          onChange?.(event);
+        },
+      },
+      this.lockMenuOption((event) => {
+        // The light places at the end appear or disappear
+        this.showItems();
+        onChange?.(event);
+      }),
       ...editMenuEntries(onFocus),
     ]).showAtMouseEvent(event);
+  }
+
+  /** The first menu items when a click draws everything again */
+  private drawingEntries(onChange: DomOptions["onChange"]): MenuEntry[] {
+    const isFaceDown = this.drawnItems.length === 0;
+
+    return [
+      {
+        title: isFaceDown ? "Draw" : "Draw again",
+        disabled: this.isLocked,
+        onClick: (event) => this.startDrawing(event, onChange),
+      },
+      {
+        title: "Draw one more",
+        disabled:
+          this.isLocked || isFaceDown || this.remainingItems.length === 0,
+        onClick: (event) => this.startAdding(event, onChange),
+      },
+      {
+        title: "Turn face down",
+        disabled: this.isLocked || isFaceDown,
+        onClick: (event) => {
+          this.turnFaceDown();
+          onChange?.(event);
+        },
+      },
+    ];
+  }
+
+  /** The first menu items when a click adds one more */
+  private addingEntries(
+    event: MouseEvent,
+    onChange: DomOptions["onChange"],
+  ): MenuEntry[] {
+    const isEmpty = this.drawnItems.length === 0;
+
+    // The place of the card that was clicked, or the last one when the click
+    // was on the light place at the end
+    const clickedIndex = this.itemEls.findIndex((itemEl) =>
+      itemEl.contains(event.target as Node | null),
+    );
+    const isOnItem = clickedIndex >= 0 && clickedIndex < this.drawnItems.length;
+    const removedIndex = isOnItem ? clickedIndex : this.drawnItems.length - 1;
+
+    return [
+      {
+        title: isEmpty ? "Draw" : "Draw one more",
+        disabled: this.isLocked || this.remainingItems.length === 0,
+        onClick: (event) => this.startAdding(event, onChange),
+      },
+      {
+        title: isOnItem ? "Remove this one" : "Remove the last one",
+        disabled: this.isLocked || isEmpty,
+        onClick: (event) => {
+          this.drawnItems.splice(removedIndex, 1);
+          this.showItems();
+          onChange?.(event);
+        },
+      },
+      {
+        title: "Start over",
+        disabled: this.isLocked || isEmpty,
+        onClick: (event) => {
+          this.turnFaceDown();
+          onChange?.(event);
+        },
+      },
+    ];
   }
 
   /** "With jokers" for cards, or the list of sets for dominoes */

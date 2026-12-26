@@ -532,6 +532,35 @@
     }
   }
 
+  // The light die at the end of a row, which the next click rolls. It has the
+  // same shade as the round buttons of a counter.
+  &.srt-dice-next .srt-dice-btn-container {
+    &,
+    &:hover {
+      .srt-dice-svg path {
+        @include blended-dice-color(16%);
+      }
+
+      &.srt-dice-uncolored .srt-dice-svg-back path {
+        @include blended-dice-color(9%);
+      }
+    }
+
+    // The plus is as large and as thick as the one on cards
+    .srt-dice-btn {
+      --icon-size: 1.05em;
+      --icon-stroke: 2.8px;
+
+      color: inherit;
+      opacity: 1;
+    }
+
+    // Obsidian draws icons a bit see-through
+    .svg-icon {
+      opacity: 1;
+    }
+  }
+
   // Only the die gets lighter, so the number on it stays easy to read
   &.srt-dice-disabled {
     svg path {
@@ -545,6 +574,43 @@
     .srt-dice-btn {
       cursor: default;
     }
+  }
+}
+
+// A row of dice that keeps growing (see dice-row.ts)
+.srt-dice-row {
+  cursor: pointer;
+
+  .srt-dice-btn-container {
+    margin-right: 1px;
+  }
+
+  // Also react to clicks in the small space between the dice
+  .srt-dice-btn::after {
+    right: -1px;
+  }
+
+  .srt-dice-total {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  // Wherever the mouse is on the row, the light die shows where the next one
+  // will be
+  @media (hover: hover) {
+    &:hover .srt-dice-next .srt-dice-btn-container {
+      .srt-dice-svg path {
+        @include blended-dice-color(32%);
+      }
+
+      &.srt-dice-uncolored .srt-dice-svg-back path {
+        @include blended-dice-color(18%);
+      }
+    }
+  }
+
+  &.srt-dice-row-disabled {
+    cursor: default;
   }
 }
 
@@ -671,9 +737,22 @@
     stroke-opacity: 0.75;
   }
 
+  // The light place where the next card will be, with the same shade as the
+  // round buttons of a counter
+  .srt-draw-next .srt-draw-body {
+    fill-opacity: 0.16;
+  }
+
+  .srt-draw-plus {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+
   // Cards get lighter under the mouse, and a bit more while they are pressed.
   // All of them do, because a click draws all of them again.
-  &:not(.srt-draw-disabled) {
+  &:not(.srt-draw-disabled, .srt-draw-adding) {
     // Phones keep "hovering" over the card that was tapped last
     @media (hover: hover) {
       &:hover .srt-draw-body {
@@ -683,6 +762,20 @@
 
     &:active .srt-draw-body {
       fill-opacity: 0.65;
+    }
+  }
+
+  // When a click adds a card, only the card under the mouse gets lighter.
+  // Wherever the mouse is, the light place shows where the next card will be.
+  &.srt-draw-adding:not(.srt-draw-disabled) {
+    @media (hover: hover) {
+      .srt-draw-item:hover .srt-draw-body {
+        fill-opacity: 0.8;
+      }
+
+      &:hover .srt-draw-next .srt-draw-body {
+        fill-opacity: 0.32;
+      }
     }
   }
 

@@ -241,15 +241,18 @@ describe("Clicking a card", () => {
 });
 
 describe("The menu", () => {
-  it("draws one more, and keeps what is there", () => {
+  it("draws one more, keeps what is there, and keeps adding", () => {
     const drawn = show("2dC: K♥, 7♠");
     choose(drawn, "Draw one more");
+    vi.advanceTimersByTime(1000);
 
     const [first, second, third] = drawn.draw.drawnItems;
     expect([first, second]).toEqual(["K♥", "7♠"]);
     expect(["K♥", "7♠"]).not.toContain(third);
-    expect(drawn.draw.toMarkdown()).toBe(`3dC: K♥, 7♠, ${third}`);
-    expect(drawn.draw.itemEls).toHaveLength(3);
+    expect(drawn.draw.toMarkdown()).toBe(`2dC+: K♥, 7♠, ${third}`);
+
+    // Three cards, and the light place for the next one
+    expect(drawn.draw.itemEls).toHaveLength(4);
     expect(drawn.onChange).toHaveBeenCalledTimes(1);
   });
 

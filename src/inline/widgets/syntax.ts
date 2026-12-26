@@ -26,6 +26,12 @@ export const LEGACY_SIZE_PREFIX_SYNTAX = "(?:sm|lg|s|l)?";
 export const STYLE_PARAMETERS_SYNTAX = "(?:[|,]#?[\\w\\d]+)*";
 
 /**
+ * A `+` after dice, cards or dominoes makes a row that grows: every click adds
+ * one more, and the others stay. `d6+`, `2dC+`.
+ */
+export const KEEP_ADDING_SYNTAX = "\\+?";
+
+/**
  * The value of a progress track or clock: `: 2/6`, `:2/6`, or `: 6`
  * (which means 0 of 6).
  */

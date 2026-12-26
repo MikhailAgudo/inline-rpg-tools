@@ -461,3 +461,35 @@ export const formatDiceResult = (
   }
   return `${value}`;
 };
+
+/**
+ * A saved result that lists every roll: "4, 2, 3 (9)".
+ * Capture groups: 1 the rolls, 2 the shown result.
+ */
+export const DETAILED_RESULT_REGEX = /^((?:-?\d+, )*-?\d+) \((.+)\)$/;
+
+/**
+ * The results of a row of dice (`d6+`), as they are saved in the markdown:
+ *
+ *   4, 2, 6                      one number for each die
+ *   6, 4, 3 (13); 5, 5, 2 (12)   results that list their rolls have commas
+ *                                in them, so a `;` separates these
+ */
+export const joinDiceResults = (results: string[]): string => {
+  const hasDetails = results.some((result) =>
+    DETAILED_RESULT_REGEX.test(result),
+  );
+
+  return results.join(hasDetails ? "; " : ", ");
+};
+
+/** The opposite of `joinDiceResults`: "4, 2, 6" → ["4", "2", "6"] */
+export const splitDiceResults = (text: string): string[] => {
+  const isSingleDetailedResult = DETAILED_RESULT_REGEX.test(text.trim());
+  const separator = text.includes(";") || isSingleDetailedResult ? ";" : ",";
+
+  return text
+    .split(separator)
+    .map((result) => result.trim())
+    .filter((result) => result.length > 0);
+};

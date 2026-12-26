@@ -11,7 +11,10 @@ import {
   widgetSettingsFrom,
 } from "../registry";
 import { TabStopWidget } from "../widgets/tab-stop";
+import { keepCalloutFolds } from "./callout-folds";
+import { continueLiveCallout, findLiveCallout } from "./live-callout";
 import { findLiveTableCell } from "./live-table";
+import { drawOrKeep, findElementPlace } from "./redraws";
 import { ReadingViewWidget } from "./widget";
 
 /** What the post-processor needs from the plugin */
@@ -90,6 +93,7 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
 
     const sectionLines = sectionLinesOf(sectionEl, context);
     const liveTableCell = findLiveTableCell(sectionEl, context);
+    const liveCalloutEl = findLiveCallout(context);
     const widgetSettings = widgetSettingsFrom(settings);
 
     // How many elements of each type came before, so each widget knows
@@ -100,6 +104,8 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
       countByType.set(type, index + 1);
       return index;
     };
+
+    const widgets: ReadingViewWidget[] = [];
 
     for (const codeEl of codeElements) {
       // Code blocks are not inline code
@@ -122,18 +128,36 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
         continue;
       }
 
+      const { type } = definition;
+      const index = takeNextIndex(type);
+
       const widget = new ReadingViewWidget({
         widget: definition.createWidget(markdown, widgetSettings),
         app: plugin.app,
         file,
         sectionLines,
         liveTableCell,
-        index: takeNextIndex(definition.type),
+        liveCalloutEl,
+        index,
         searchRegex: definition.searchRegex,
         markdown,
       });
 
-      codeEl.replaceWith(widget.toDOM());
+      const place = findElementPlace(context, {
+        type,
+        index,
+        lineStart: sectionLines().lineStart,
+        liveTableCell,
+      });
+
+      codeEl.replaceWith(drawOrKeep(widget, place));
+      widgets.push(widget);
+    }
+
+    if (liveCalloutEl) {
+      continueLiveCallout(liveCalloutEl, sectionEl, widgets);
+    } else if (widgets.length) {
+      keepCalloutFolds(sectionEl, context, sectionLines().lineStart);
     }
   };
 };
