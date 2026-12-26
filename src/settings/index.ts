@@ -31,6 +31,9 @@ export interface InlineRpgToolsSettings {
 
   /** Leave a gap after every 5th box of progress tracks */
   inlineProgressHighlight: boolean;
+
+  /** How far apart tab stops are, in pixels */
+  inlineTabStopWidth: number;
 }
 
 export const DEFAULT_SETTINGS: InlineRpgToolsSettings = {
@@ -42,6 +45,7 @@ export const DEFAULT_SETTINGS: InlineRpgToolsSettings = {
   inlineSpace: true,
   inlineLocked: false,
   inlineProgressHighlight: true,
+  inlineTabStopWidth: 30,
 };
 
 /** The settings that turn one element type on or off */
@@ -127,6 +131,7 @@ export const isInlineLocked = (settings: MaybeSettings): boolean =>
 /**
  * A text that changes whenever a setting that affects the widgets changes.
  * Live Preview compares it to decide whether every widget must be rebuilt.
+ * The tab stop width isn't part of it: only the CSS uses that one.
  */
 export const inlineSettingsSignature = (settings: MaybeSettings): string =>
   [
@@ -142,8 +147,14 @@ export const inlineSettingsSignature = (settings: MaybeSettings): string =>
 // The settings tab
 // ---------------------------------------------------------------------------
 
+/** The settings that are on or off: all but the tab stop width */
+type ToggleSetting = Exclude<
+  keyof InlineRpgToolsSettings,
+  "inlineTabStopWidth"
+>;
+
 type ToggleDefinition = {
-  setting: keyof InlineRpgToolsSettings;
+  setting: ToggleSetting;
   name: string;
 
   /** One line, or several lines shown one below the other */
@@ -223,6 +234,8 @@ export class InlineRpgToolsSettingTab extends PluginSettingTab {
     for (const toggle of TOGGLES) {
       this.addToggle(containerEl, toggle);
     }
+
+    this.addTabStopWidthSlider(containerEl);
   }
 
   private addToggle(
@@ -241,6 +254,26 @@ export class InlineRpgToolsSettingTab extends PluginSettingTab {
           .setValue(!!readSetting(this.plugin.settings, setting))
           .onChange(async (value) => {
             this.plugin.settings[setting] = value;
+            await this.plugin.saveSettings();
+          }),
+      );
+  }
+
+  private addTabStopWidthSlider(containerEl: HTMLElement) {
+    const defaultWidth = DEFAULT_SETTINGS.inlineTabStopWidth;
+
+    new Setting(containerEl)
+      .setName("Tab stop width")
+      .setDesc(
+        `How far each space in a tab stop jumps, in pixels. A larger number makes wider columns. The default is ${defaultWidth}.`,
+      )
+      .addSlider((slider) =>
+        slider
+          .setLimits(10, 100, 5)
+          .setValue(readSetting(this.plugin.settings, "inlineTabStopWidth"))
+          .setDynamicTooltip()
+          .onChange(async (value) => {
+            this.plugin.settings.inlineTabStopWidth = value;
             await this.plugin.saveSettings();
           }),
       );

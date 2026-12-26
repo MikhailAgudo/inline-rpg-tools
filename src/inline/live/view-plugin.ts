@@ -41,7 +41,6 @@ import {
   WidgetSettings,
   widgetSettingsFrom,
 } from "../registry";
-import { WidthCache } from "../widgets/tab-stop";
 import { getInlineCodeSpan, isInlineCodeNode } from "./inline-code";
 import {
   elementsInRanges,
@@ -106,14 +105,6 @@ export class InlineWidgetsViewPlugin implements PluginValue {
 
   /** False until the first rebuild, and again after Live Preview was left */
   private hasBuilt = false;
-
-  /**
-   * Measured tab stop widths, so a re-drawn tab stop starts at the right
-   * width. Remembered by position and text, and by order on screen for when
-   * the text before a tab stop changed.
-   */
-  private tabStopWidthsBySpan = new WidthCache<string>();
-  private tabStopWidthsByOrder = new WidthCache<number>();
 
   constructor(
     view: EditorView,
@@ -219,7 +210,6 @@ export class InlineWidgetsViewPlugin implements PluginValue {
 
     const elements = this.findVisibleElements(view);
     const builder = new RangeSetBuilder<Decoration>();
-    let tabStopIndex = 0;
 
     for (const element of elements) {
       const previous = reusable.get(
@@ -239,12 +229,8 @@ export class InlineWidgetsViewPlugin implements PluginValue {
           | LivePreviewTabStop;
         widget.range = { from: element.from, to: element.to };
       } else {
-        const widget = this.createWidget(element, widgetSettings, tabStopIndex);
+        const widget = this.createWidget(element, widgetSettings);
         element.decoration = Decoration.replace({ widget });
-      }
-
-      if (element.definition.type === "tabStop") {
-        tabStopIndex++;
       }
 
       element.isShown = !isRangeSelected(
@@ -354,26 +340,12 @@ export class InlineWidgetsViewPlugin implements PluginValue {
   private createWidget(
     element: VisibleElement,
     widgetSettings: WidgetSettings,
-    tabStopIndex: number,
   ): WidgetType {
     const { definition, markdown } = element;
     const range = { from: element.from, to: element.to };
 
     if (definition.type === "tabStop") {
-      const widthKey = `${element.spanFrom}:${element.spanTo}:${markdown}`;
-
-      return new LivePreviewTabStop({
-        range,
-        markdown,
-        initialWidth:
-          this.tabStopWidthsBySpan.get(widthKey) ||
-          this.tabStopWidthsByOrder.get(tabStopIndex) ||
-          0,
-        updateInitialWidth: (width) => {
-          this.tabStopWidthsBySpan.set(widthKey, width);
-          this.tabStopWidthsByOrder.set(tabStopIndex, width);
-        },
-      });
+      return new LivePreviewTabStop({ range, markdown });
     }
 
     return new LivePreviewWidget({

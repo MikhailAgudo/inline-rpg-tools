@@ -188,37 +188,21 @@ describe("live preview plugin", () => {
     expect(syntaxTreeMock).toHaveBeenCalledTimes(initialTreeCalls);
   });
 
-  it("restores spacer widths by source span and then by widget order", () => {
-    vi.useFakeTimers();
-    const doc = "`  ` ` ` tail";
+  it("keeps a tab stop's widget while the text before it changes", () => {
+    const doc = "Name `  ` tail";
     useDocSyntaxNodes();
     const { view, plugin } = createView(doc);
 
-    const initialSpacers = decorationEntries(plugin).map(
-      ({ widget }) => widget as any,
-    );
-    expect(initialSpacers).toHaveLength(2);
-    initialSpacers[0].widget.width = 84;
-    initialSpacers[0].widget.updateInitialWidth(84);
+    const [before] = decorationEntries(plugin);
+    expect((before.widget as any).widget.tabStopCount).toBe(2);
 
     view.dispatch({
-      changes: { from: doc.length, to: doc.length, insert: "!" },
-      selection: EditorSelection.single(doc.length + 1),
+      changes: { from: 0, to: 0, insert: "Full " },
+      selection: EditorSelection.single(0),
     });
-    const sameSpanSpacers = decorationEntries(plugin).map(
-      ({ widget }) => widget as any,
-    );
-    expect(sameSpanSpacers[0].widget.width).toBe(84);
-    expect(sameSpanSpacers[1].widget.width).toBe(0);
 
-    view.dispatch({
-      changes: { from: 0, to: 0, insert: "x " },
-      selection: EditorSelection.single(view.state.doc.length + 2),
-    });
-    const movedSpacers = decorationEntries(plugin).map(
-      ({ widget }) => widget as any,
-    );
-    expect(movedSpacers[0].widget.width).toBe(84);
-    expect(movedSpacers[1].widget.width).toBe(0);
+    // The browser moves the tab stop along, so nothing has to be redrawn
+    const [after] = decorationEntries(plugin);
+    expect(after.widget).toBe(before.widget);
   });
 });

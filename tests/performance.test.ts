@@ -10,7 +10,7 @@ import { editorLivePreviewField } from "obsidian";
 import { refreshInlineWidgets, createLivePreviewExtension } from "../src/inline/live";
 import { replaceInlineCode } from "../src/inline/live/inline-code";
 import { LivePreviewTabStop } from "../src/inline/live/widgets";
-import { CounterWidget, TabStopWidget } from "../src/inline/widgets";
+import { CounterWidget } from "../src/inline/widgets";
 
 const views: EditorView[] = [];
 afterEach(() => {
@@ -171,38 +171,20 @@ describe("relocating a stale widget", () => {
   });
 });
 
-describe("tab stop measuring", () => {
-  it("measures through CodeMirror's measure cycle in Live Preview", () => {
+describe("tab stops", () => {
+  it("are drawn in Live Preview without measuring the page", () => {
     const requestMeasure = vi.fn();
-    const widget = new LivePreviewTabStop({
+    const tabStop = new LivePreviewTabStop({
       range: { from: 0, to: 3 },
       markdown: "` `",
-      initialWidth: 0,
-      updateInitialWidth: () => undefined,
     });
-    widget.toDOM({ requestMeasure, dom: document.createElement("div") } as any);
+    const el = tabStop.toDOM({
+      requestMeasure,
+      dom: document.createElement("div"),
+    } as any);
 
-    expect(requestMeasure).toHaveBeenCalledTimes(1);
-    const { read, write } = requestMeasure.mock.calls[0][0];
-    Object.defineProperty(widget.widget.el, "offsetLeft", { get: () => 6 });
-    write(read());
-    expect(widget.widget.width).toBe(24);
-  });
-
-  it("does not read the layout of a detached spacer", () => {
-    vi.useFakeTimers();
-    const space = new TabStopWidget({
-      markdown: "` `",
-      initialWidth: 0,
-      updateInitialWidth: () => undefined,
-    });
-    let owner: any = document.createElement("span");
-    while (owner && !Object.getOwnPropertyDescriptor(owner, "offsetLeft")) {
-      owner = Object.getPrototypeOf(owner);
-    }
-    const offsetLeft = vi.spyOn(owner, "offsetLeft", "get").mockReturnValue(0);
-    space.generateDOM({});
-    expect(offsetLeft).not.toHaveBeenCalled();
+    expect(el.textContent).toBe("\t");
+    expect(requestMeasure).not.toHaveBeenCalled();
   });
 });
 

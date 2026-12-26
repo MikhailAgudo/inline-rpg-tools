@@ -10,7 +10,7 @@ import {
   InlineElementType,
   widgetSettingsFrom,
 } from "../registry";
-import { TabStopWidget, WidthCache } from "../widgets/tab-stop";
+import { TabStopWidget } from "../widgets/tab-stop";
 import { ReadingViewWidget } from "./widget";
 
 /** What the post-processor needs from the plugin */
@@ -71,10 +71,6 @@ const sectionLinesOf = (
 
 /** The function to register with `registerMarkdownPostProcessor` */
 export const createReadingViewPostProcessor = (plugin: PluginHost) => {
-  // Measured tab stop widths, so a re-rendered tab stop starts at the right
-  // width
-  const tabStopWidths = new WidthCache<string>();
-
   return (sectionEl: HTMLElement, context: MarkdownPostProcessorContext) => {
     const settings = plugin.settings;
     if (!isInlineEnabled(settings)) {
@@ -92,7 +88,6 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
     }
 
     const sectionLines = sectionLinesOf(sectionEl, context);
-    const { lineStart, lineEnd } = sectionLines();
     const widgetSettings = widgetSettingsFrom(settings);
 
     // How many elements of each type came before, so each widget knows
@@ -117,17 +112,10 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
         continue;
       }
 
-      const index = takeNextIndex(definition.type);
-
       if (definition.type === "tabStop") {
-        const widthKey = `${context.sourcePath}.${lineStart}.${lineEnd}.${index}`;
-        const tabStop = new TabStopWidget({
-          markdown,
-          initialWidth: tabStopWidths.get(widthKey) || 0,
-          updateInitialWidth: (width) => tabStopWidths.set(widthKey, width),
-        });
+        const tabStop = new TabStopWidget(markdown);
+        tabStop.generateDOM({});
 
-        tabStop.generateDOM({ measureWhenInserted: true });
         codeEl.replaceWith(tabStop.el);
         continue;
       }
@@ -137,7 +125,7 @@ export const createReadingViewPostProcessor = (plugin: PluginHost) => {
         app: plugin.app,
         file,
         sectionLines,
-        index,
+        index: takeNextIndex(definition.type),
         searchRegex: definition.searchRegex,
         markdown,
       });

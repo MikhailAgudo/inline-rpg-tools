@@ -104,17 +104,9 @@ describe("dice and spacer widget models", () => {
     expect(dice.toMarkdown()).toBe("d20,10: 10");
   });
 
-  it("round-trips the number of spaces in alignment spans", () => {
-    const saved: number[] = [];
-    const spacer = new TabStopWidget({
-      markdown: "`   `",
-      initialWidth: 45,
-      updateInitialWidth: (width) => saved.push(width),
-    });
-    expect(spacer.tabStopCount).toBe(3);
-    expect(spacer.width).toBe(45);
-    expect(spacer.toMarkdown("`")).toBe("`   `");
-    spacer.updateInitialWidth(60);
-    expect(saved).toEqual([60]);
+  it("round-trips the number of spaces in tab stops", () => {
+    const tabStop = new TabStopWidget("`   `");
+    expect(tabStop.tabStopCount).toBe(3);
+    expect(tabStop.toMarkdown("`")).toBe("`   `");
   });
 });

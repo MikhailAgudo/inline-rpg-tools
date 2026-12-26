@@ -108,6 +108,31 @@ export class ToggleComponentMock {
   }
 }
 
+export class SliderComponentMock {
+  value = 0;
+  limits: [number, number, number] = [0, 100, 1];
+  onChangeCb?: (value: number) => unknown;
+
+  setLimits(min: number, max: number, step: number) {
+    this.limits = [min, max, step];
+    return this;
+  }
+
+  setValue(value: number) {
+    this.value = value;
+    return this;
+  }
+
+  setDynamicTooltip() {
+    return this;
+  }
+
+  onChange(cb: (value: number) => unknown) {
+    this.onChangeCb = cb;
+    return this;
+  }
+}
+
 export class Setting {
   containerEl: HTMLElement;
   name = "";
@@ -116,6 +141,7 @@ export class Setting {
   disabled = false;
   classes: string[] = [];
   toggles: ToggleComponentMock[] = [];
+  sliders: SliderComponentMock[] = [];
 
   constructor(containerEl: HTMLElement) {
     this.containerEl = containerEl;
@@ -152,6 +178,13 @@ export class Setting {
     const toggle = new ToggleComponentMock();
     cb(toggle);
     this.toggles.push(toggle);
+    return this;
+  }
+
+  addSlider(cb: (slider: SliderComponentMock) => unknown) {
+    const slider = new SliderComponentMock();
+    cb(slider);
+    this.sliders.push(slider);
     return this;
   }
 }

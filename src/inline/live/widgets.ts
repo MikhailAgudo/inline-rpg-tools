@@ -143,8 +143,6 @@ export class LivePreviewWidget extends WidgetType {
 export type LivePreviewTabStopOptions = {
   range: SourceRange;
   markdown: string;
-  initialWidth: number;
-  updateInitialWidth: (width: number) => void;
 };
 
 export class LivePreviewTabStop extends WidgetType {
@@ -155,11 +153,7 @@ export class LivePreviewTabStop extends WidgetType {
   constructor(options: LivePreviewTabStopOptions) {
     super();
 
-    this.widget = new TabStopWidget({
-      markdown: options.markdown,
-      initialWidth: options.initialWidth,
-      updateInitialWidth: options.updateInitialWidth,
-    });
+    this.widget = new TabStopWidget(options.markdown);
     this.range = options.range;
     this.markdown = options.markdown;
   }
@@ -179,10 +173,6 @@ export class LivePreviewTabStop extends WidgetType {
     this.widget.generateDOM({
       onFocus: () => revealMarkdown(view, this.range),
       doc: view.dom?.ownerDocument,
-
-      // Measure in CodeMirror's measure phase, instead of forcing the
-      // browser to lay out the page right now
-      schedule: (read, write) => view.requestMeasure({ read, write }),
     });
 
     return this.widget.el;

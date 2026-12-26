@@ -342,74 +342,30 @@ describe("dice DOM interactions", () => {
   });
 });
 
-describe("spacer DOM behavior", () => {
-  it("retries until the spacer has a layout position, then saves its width", async () => {
-    vi.useFakeTimers();
-    const saved: number[] = [];
-    const space = new TabStopWidget({
-      markdown: "`   `",
-      initialWidth: 0,
-      updateInitialWidth: (width) => saved.push(width),
-    });
-    space.generateDOM({});
-    Object.defineProperty(space.el, "offsetLeft", {
-      configurable: true,
-      get: () => 7,
-    });
+describe("tab stop DOM behavior", () => {
+  it("holds one real tab character for each space", () => {
+    const tabStop = new TabStopWidget("`   `");
+    tabStop.generateDOM({});
 
-    await vi.advanceTimersByTimeAsync(2);
-
-    expect(space.width).toBe(83);
-    expect(space.el.style.width).toBe("83px");
-    expect(space.el.style.minWidth).toBe("2px");
-    expect(saved).toEqual([83]);
+    expect(tabStop.el.textContent).toBe("\t\t\t");
+    expect(tabStop.el.classList.contains("srt-space")).toBe(true);
   });
 
-  it("uses the fallback width after all layout retries return zero", async () => {
+  it("leaves its width to the browser", () => {
     vi.useFakeTimers();
-    const saved: number[] = [];
-    const space = new TabStopWidget({
-      markdown: "`  `",
-      initialWidth: 0,
-      updateInitialWidth: (width) => saved.push(width),
-    });
-    space.generateDOM({});
+    const tabStop = new TabStopWidget("` `");
+    tabStop.generateDOM({});
 
-    await vi.runAllTimersAsync();
-
-    expect(space.width).toBe(50);
-    expect(space.el.style.width).toBe("50px");
-    expect(saved).toEqual([50]);
+    expect(tabStop.el.getAttribute("style")).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("measures observed space DOM once it is attached to the document", () => {
-    let onInserted: (() => void) | undefined;
-    const onNodeInserted = vi.fn((listener: () => void, once?: boolean) => {
-      onInserted = listener;
-      return () => undefined;
-    });
-    (HTMLElement.prototype as any).onNodeInserted = onNodeInserted;
+  it("shows its markdown when clicked", () => {
+    const onFocus = vi.fn();
+    const tabStop = new TabStopWidget("` `");
+    tabStop.generateDOM({ onFocus });
 
-    const saved: number[] = [];
-    const space = new TabStopWidget({
-      markdown: "` `",
-      initialWidth: 0,
-      updateInitialWidth: (width) => saved.push(width),
-    });
-    space.generateDOM({ measureWhenInserted: true });
-    Object.defineProperty(space.el, "offsetLeft", {
-      configurable: true,
-      get: () => 6,
-    });
-
-    expect(onNodeInserted).toHaveBeenCalledWith(expect.any(Function), true);
-
-    document.body.appendChild(space.el);
-    onInserted?.();
-
-    expect(space.width).toBe(24);
-    expect(saved).toEqual([24]);
-    delete (HTMLElement.prototype as any).onNodeInserted;
-    space.el.remove();
+    fire(tabStop.el.onclick);
+    expect(onFocus).toHaveBeenCalledTimes(1);
   });
 });

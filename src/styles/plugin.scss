@@ -567,7 +567,13 @@
   margin-bottom: -0.75em;
 }
 
+// A tab stop holds one real tab character for each of its spaces. The browser
+// makes each tab end at the next multiple of `tab-size`, counted from the
+// left edge of the text.
 .srt-space {
-  display: inline-block;
-  height: calc(var(--line-height-normal) * 0.7em);
+  // Without this, the browser turns a tab into an ordinary space
+  white-space: pre;
+
+  // The variable holds the "Tab stop width" setting (see tab-stop.ts)
+  tab-size: var(--srt-tab-stop-width, 30px);
 }

@@ -5,7 +5,6 @@ import {
   DICE_REGEX,
   DiceWidget,
   TrackWidget,
-  WidthCache,
 } from "../src/inline/widgets";
 import { getWidgetLines } from "../src/inline/read/source-lines";
 import { createReadingViewPostProcessor } from "../src/inline/read";
@@ -290,17 +289,5 @@ describe("reading view line lookup", () => {
     } as any);
 
     expect(container.querySelector("pre code")).not.toBeNull();
-  });
-});
-
-describe("tab stop width cache", () => {
-  it("keeps only the most recent widths", () => {
-    const cache = new WidthCache<number>(2);
-    cache.set(1, 10);
-    cache.set(2, 20);
-    cache.set(3, 30);
-    expect(cache.size).toBe(2);
-    expect(cache.get(1)).toBeUndefined();
-    expect(cache.get(3)).toBe(30);
   });
 });

@@ -26,6 +26,7 @@ import {
   refreshInlineWidgets,
 } from "./inline/live";
 import { createReadingViewPostProcessor } from "./inline/read";
+import { applyTabStopWidth, clearTabStopWidth } from "./inline/widgets";
 import {
   DEFAULT_SETTINGS,
   InlineRpgToolsSettings,
@@ -41,6 +42,7 @@ export default class InlineRpgToolsPlugin extends Plugin {
     await this.loadSettings();
 
     registerIcons();
+    applyTabStopWidth(this.settings.inlineTabStopWidth);
 
     // Reading view
     this.registerMarkdownPostProcessor(createReadingViewPostProcessor(this));
@@ -53,6 +55,7 @@ export default class InlineRpgToolsPlugin extends Plugin {
 
   onunload() {
     unregisterIcons();
+    clearTabStopWidth();
   }
 
   async loadSettings() {
@@ -67,6 +70,7 @@ export default class InlineRpgToolsPlugin extends Plugin {
 
   async saveSettings() {
     await this.saveData(this.settings);
+    applyTabStopWidth(this.settings.inlineTabStopWidth);
     this.refreshViews();
   }
 

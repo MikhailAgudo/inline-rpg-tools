@@ -179,10 +179,21 @@ describe("settings saved by older versions", () => {
     expect(upgradeSavedSettings(undefined)).toEqual({});
   });
 
-  it("includes every setting in the settings signature", () => {
+  it("includes every setting in the settings signature but the tab stop width", () => {
     const base = inlineSettingsSignature(DEFAULT_SETTINGS);
-    for (const key of Object.keys(DEFAULT_SETTINGS) as Array<
-      keyof typeof DEFAULT_SETTINGS
+
+    // The tab stop width reaches the styles through a CSS variable, so
+    // changing it doesn't need the widgets to be drawn again
+    const { inlineTabStopWidth, ...widgetSettings } = DEFAULT_SETTINGS;
+    expect(
+      inlineSettingsSignature({
+        ...widgetSettings,
+        inlineTabStopWidth: inlineTabStopWidth + 20,
+      }),
+    ).toBe(base);
+
+    for (const key of Object.keys(widgetSettings) as Array<
+      keyof typeof widgetSettings
     >) {
       const changed = { ...DEFAULT_SETTINGS, [key]: !DEFAULT_SETTINGS[key] };
       expect(inlineSettingsSignature(changed)).not.toBe(base);

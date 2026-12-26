@@ -71,8 +71,6 @@ const liveWidgetFactories = [
       new LivePreviewTabStop({
         range: sourceRange,
         markdown,
-        initialWidth: 0,
-        updateInitialWidth: () => undefined,
       }),
   },
 ];

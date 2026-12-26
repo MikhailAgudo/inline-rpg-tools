@@ -100,11 +100,11 @@ PbtA / Blades in the Dark style circular segmented countdown clocks:
 ---
 
 ### ␣ Tab Stops (Alignment Spacers)
-Code blocks with only spaces render as clean blank spaces with fixed tab-stop widths. Ideal for character sheet formatting without creating markdown tables:
+Inline code with only spaces works like the Tab key in a word processor: each space jumps to the next tab stop, and there is one every 30 pixels (**Tab stop width** in the settings changes this). The text after it lines up across lines, and stays lined up when the text before it changes. Ideal for character sheets without markdown tables:
 
 ```markdown
-HP ` ` `12/20`
-AC ` ` `16`
+HP `  ` `12/20`
+Armor ` ` `16`
 ```
 
 ---
@@ -115,6 +115,7 @@ AC ` ` `16`
 - **Enable inline dice / counters / progress tracks / clocks / tab stops**: Toggle each element type individually (all enabled by default).
 - **Lock all inline elements**: Prevent every interactive element from changing, without adding `!` to the markdown (Disabled by default).
 - **Group progress boxes by five**: Leave a small gap after every 5th box, so long rows are easier to count (Enabled by default).
+- **Tab stop width**: How far each space in a tab stop jumps, from 10 to 100 pixels. A larger number makes wider columns (30 by default).
 
 ---
 
